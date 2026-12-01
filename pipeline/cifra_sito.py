@@ -52,6 +52,8 @@ def main() -> None:
     login = login.replace("__SALT__", base64.b64encode(SALT).decode()).replace("__ITER__", str(ITER))
     (out / "index.html").write_text(login, encoding="utf-8")
     (out / ".nojekyll").write_text("")
+    for f in (Path(__file__).parent / "pwa").iterdir():  # per installarla come app sul telefono
+        shutil.copy(f, out / f.name)
     (out / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
     print(f"Sito cifrato in {out}: {len(list((out / 'data').iterdir()))} file dati")
 
