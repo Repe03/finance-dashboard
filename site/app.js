@@ -181,8 +181,46 @@ function benchOf(t) {
 function renderOverviewAsset() {
   renderKpi();
   renderMainChart();
+  renderProfilo();
   renderStress();
   renderStats();
+}
+
+/* Ruolo e gestione: scheda descrittiva da site/schede.js (costi FT, gestori, cambi di gestione), senza giudizi */
+function renderProfilo() {
+  const card = $("#profilo-card");
+  if (!card) return;
+  const A = (D.overview?.assets || []).find((a) => a.ticker === state.asset) || {};
+  const P = window.SCHEDE?.fondi?.[A.isin];
+  card.hidden = !P;
+  if (!P) return;
+  const v = (x) => (x && String(x).trim() ? esc(String(x).trim()) : "—");
+  const sign = (x) => (/^\s*-/.test(x || "") ? "neg" : /^\s*\+/.test(x || "") ? "pos" : "");
+  const tile = (t, val, sub, c = "") => `<div class="tile"><div class="t">${t}</div><div class="v ${c}">${val}</div><div class="s">${sub}</div></div>`;
+  $("#profilo-sub").innerHTML = `${esc(P.gruppo || "")}${P.gruppo ? " · " : ""}<b>${esc(P.ruolo)}</b>`;
+  const C = P.cambio;
+  const dn = (C?.down || "").split("→");
+  const cambio = C ? `<div class="kicker" style="font-size:11px;margin-top:18px">Cambio di gestione: prima e dopo</div>
+    <div class="sub" style="margin-bottom:8px"><b>${esc(C.data)}</b> · ${esc(C.cosa)}</div>
+    <div class="tbl-wrap"><table class="t t-wrap"><thead><tr><th></th><th>Anni</th><th>Extra %/anno</th><th>Down capture %</th></tr></thead><tbody>
+      <tr><td>Prima</td><td>${v(C.anni_prima)}</td><td class="${sign(C.extra_prima)}">${v(C.extra_prima)}</td><td>${v(dn[0])}</td></tr>
+      <tr><td>Dopo</td><td>${v(C.anni_dopo)}</td><td class="${sign(C.extra_dopo)}">${v(C.extra_dopo)}</td><td>${v(dn[1])}</td></tr>
+    </tbody></table></div>
+    <div class="note" style="margin-top:8px">Dopo il cambio: tracking error ${v(C.te_dopo)}%, IR ${v(C.ir_dopo)}, t ${v(C.t_dopo)}${C.anni_t2 ? ` · anni di storia per arrivare a t = 2: ${esc(C.anni_t2)}` : ""}. Extra = rendimento annuo del fondo meno quello del benchmark; t = IR × radice degli anni.</div>`
+    : `<div class="note">Nessun cambio del gestore principale rilevato.</div>`;
+  $("#profilo").innerHTML = `
+    <div class="tiles">
+      ${tile("OCF", P.ocf ? `${esc(P.ocf)}%` : "—", "costi correnti annui")}
+      ${tile("Entrata max", P.entrata ? `${esc(P.entrata)}%` : "—", "commissione di sottoscrizione")}
+      ${tile("SRI stimato", v(P.sri), "da volatilità 5 anni, vedi KID")}
+      ${tile("Extra 5A", v(P.extra5), "%/anno sul benchmark", sign(P.extra5))}
+      ${tile("IR 5A", v(P.ir5), "extra / tracking error")}
+      ${tile("Down capture 5A", P.down5 ? `${esc(P.down5)}%` : "—", "dei mesi negativi del benchmark")}
+    </div>
+    <div style="margin-top:14px;font-size:13.5px;line-height:1.6">${esc(P.nota || "")}</div>
+    <div class="sub" style="margin-top:10px"><b>Gestori</b> (anno di inizio): ${v(P.gestori)}</div>
+    ${cambio}
+    <div class="note">${esc(window.SCHEDE.fonte || "")} · aggiornata il ${esc(window.SCHEDE.aggiornato || "")}. Extra, IR e down capture su rendimenti mensili in euro degli ultimi 5 anni.</div>`;
 }
 
 function assetName(t) {

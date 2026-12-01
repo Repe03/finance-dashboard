@@ -1,6 +1,14 @@
 /* Icona "i" con spiegazione accanto a ogni titolo, indicatore e colonna della dashboard.
    Le spiegazioni sono abbinate al testo del titolo: la prima regola che corrisponde vince. */
 const INFO = [
+  [/^ruolo e gestione$/, "Cosa porta il fondo al portafoglio nel suo ruolo: costi dalla scheda FT, gestori attuali e anno di inizio, extra-rendimento sul benchmark negli ultimi 5 anni ed effetto dell'ultimo cambio di gestione. Descrittiva, senza giudizi."],
+  [/^ocf$/, "Ongoing charges figure: costi correnti annui della classe, già dedotti dal NAV (fonte FT). Non comprende eventuali commissioni di performance."],
+  [/^entrata max$/, "Commissione massima di sottoscrizione prevista dal prospetto; quella applicata da ING può essere più bassa."],
+  [/^sri stimato$/, "Indicatore sintetico di rischio PRIIPs (1-7) stimato dalla volatilità a 5 anni: va confrontato con quello scritto nel KID."],
+  [/^extra 5a$/, "Rendimento annuo del fondo meno quello del suo benchmark negli ultimi 5 anni, al netto di tutti i costi del fondo."],
+  [/^ir 5a$/, "Information ratio: extra-rendimento diviso tracking error. Quanto extra-rendimento il gestore produce per unità di scostamento dall'indice."],
+  [/^down capture 5a$/, "Quota dei mesi negativi del benchmark che il fondo subisce: sotto 100 il fondo cade meno dell'indice, sopra 100 di più."],
+  [/^cambio di gestione/, "Extra-rendimento prima e dopo l'ultimo cambio di gestore o di politica d'investimento. t sopra 2 = risultato difficilmente dovuto al caso; con pochi anni di storia nessuna conclusione è possibile."],
   // ---------------------------------------------------------------- generali / Mercati
   [/^umore del mercato/, "Indice composito da 0 (paura estrema) a 100 (avidità estrema), calcolato dalla dashboard come media di: livello del VIX rispetto all'ultimo anno, struttura del VIX (VIX/VIX a 3 mesi), spread high yield rispetto all'ultimo anno, distanza dell'S&P 500 dalla media a 200 giorni e quota di settori sopra la propria media a 200 giorni. Paura estrema spesso coincide con buoni punti d'ingresso, avidità estrema con mercati tirati."],
   [/^oggi$/, "Quotazioni della giornata per i principali strumenti del mercato scelto. La linea è l'andamento intraday; il colore indica se il prezzo è sopra o sotto la chiusura precedente. I dati Yahoo possono avere 15 minuti di ritardo."],

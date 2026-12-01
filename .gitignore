@@ -3,3 +3,5 @@ pipeline/.installato
 _sito/
 __pycache__/
 *.pyc
+# analisi dei fondi in chiaro: nell'archivio pubblico va solo la versione cifrata (site/schede.enc)
+site/schede.js
