@@ -36,3 +36,12 @@ Il passo successivo sarà collegare ogni fondo al suo ETF di confronto.
 
 - `site/` la pagina (index.html, app.js, style.css) e i dati in `site/data/`
 - `pipeline/` lo script Python (`run.py`, codice in `fd/`, impostazioni in `config.yaml`)
+
+## Versione online (telefono e PC)
+
+Indirizzo: https://repe03.github.io/finance-dashboard/ (serve la password).
+
+- Si aggiorna da sola su GitHub: ogni 30 minuti dalle 8 alle 22 nei giorni feriali, analisi complete due volte al giorno.
+- La password si cambia in GitHub: Settings → Secrets and variables → Actions → `SITE_PASSWORD`. Vale dal giro successivo; sui dispositivi va riscritta.
+- Per forzare un ricalcolo completo: scheda Actions → "Aggiorna dashboard" → "Run workflow" → spunta "Ricalcola tutto".
+- Il codice è pubblico, le pagine e i dati online sono cifrati con la password.
