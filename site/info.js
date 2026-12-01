@@ -1,7 +1,7 @@
 /* Icona "i" con spiegazione accanto a ogni titolo, indicatore e colonna della dashboard.
    Le spiegazioni sono abbinate al testo del titolo: la prima regola che corrisponde vince. */
 const INFO = [
-  [/^ruolo e gestione$/, "Cosa porta il fondo al portafoglio nel suo ruolo: costi dalla scheda FT, gestori attuali e anno di inizio, extra-rendimento sul benchmark negli ultimi 5 anni ed effetto dell'ultimo cambio di gestione. Descrittiva, senza giudizi."],
+  [/^caratteristiche del fondo/, "Cosa porta il fondo al portafoglio nel suo ruolo: costi dalla scheda FT, gestori attuali e anno di inizio, extra-rendimento sul benchmark negli ultimi 5 anni ed effetto dell'ultimo cambio di gestione. Descrittiva, senza giudizi."],
   [/^ocf$/, "Ongoing charges figure: costi correnti annui della classe, già dedotti dal NAV (fonte FT). Non comprende eventuali commissioni di performance."],
   [/^entrata max$/, "Commissione massima di sottoscrizione prevista dal prospetto; quella applicata da ING può essere più bassa."],
   [/^sri stimato$/, "Indicatore sintetico di rischio PRIIPs (1-7) stimato dalla volatilità a 5 anni: va confrontato con quello scritto nel KID."],

@@ -197,7 +197,13 @@ function renderProfilo() {
   const v = (x) => (x && String(x).trim() ? esc(String(x).trim()) : "—");
   const sign = (x) => (/^\s*-/.test(x || "") ? "neg" : /^\s*\+/.test(x || "") ? "pos" : "");
   const tile = (t, val, sub, c = "") => `<div class="tile"><div class="t">${t}</div><div class="v ${c}">${val}</div><div class="s">${sub}</div></div>`;
-  $("#profilo-sub").innerHTML = `${esc(P.gruppo || "")}${P.gruppo ? " · " : ""}<b>${esc(P.ruolo)}</b>`;
+  $("#profilo-sub").innerHTML = `· ${esc(P.ruolo)}`;
+  // testo descrittivo (strategia, processo, stile da prospetto e schede): in evidenza, prima dei numeri
+  const D2 = P.descrizione;
+  const descr = D2 ? (Array.isArray(D2) ? D2 : [D2]).map((x) => typeof x === "string"
+      ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.65">${esc(x)}</p>`
+      : `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${esc(x.titolo || "")}</div><div style="font-size:14px;line-height:1.65">${esc(x.testo || "")}</div></div>`).join("")
+    : "";
   const C = P.cambio;
   const dn = (C?.down || "").split("→");
   const cambio = C ? `<div class="kicker" style="font-size:11px;margin-top:18px">Cambio di gestione: prima e dopo</div>
@@ -209,6 +215,9 @@ function renderProfilo() {
     <div class="note" style="margin-top:8px">Dopo il cambio: tracking error ${v(C.te_dopo)}%, IR ${v(C.ir_dopo)}, t ${v(C.t_dopo)}${C.anni_t2 ? ` · anni di storia per arrivare a t = 2: ${esc(C.anni_t2)}` : ""}. Extra = rendimento annuo del fondo meno quello del benchmark; t = IR × radice degli anni.</div>`
     : `<div class="note">Nessun cambio del gestore principale rilevato.</div>`;
   $("#profilo").innerHTML = `
+    ${P.gruppo ? `<div class="sub" style="margin-top:0">${esc(P.gruppo)} · <b>${esc(P.ruolo)}</b></div>` : ""}
+    ${descr}
+    <div class="kicker" style="font-size:11px;margin:${descr ? "18px" : "4px"} 0 8px">Numeri chiave</div>
     <div class="tiles">
       ${tile("OCF", P.ocf ? `${esc(P.ocf)}%` : "—", "costi correnti annui")}
       ${tile("Entrata max", P.entrata ? `${esc(P.entrata)}%` : "—", "commissione di sottoscrizione")}
