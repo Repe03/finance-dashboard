@@ -6,6 +6,7 @@ ricavata dalla password con PBKDF2-SHA256). Senza password si vede solo la pagin
 Uso:  SITE_PASSWORD=...  python cifra_sito.py ../site ../_sito
 """
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -28,8 +29,8 @@ def main() -> None:
     aes = AESGCM(key)
 
     def enc(data: bytes) -> bytes:
-        iv = os.urandom(12)
-        return iv + aes.encrypt(iv, data, None)
+        iv = os.urandom(12)  # compresso prima di cifrare: 5-8 volte più leggero sul telefono
+        return iv + aes.encrypt(iv, gzip.compress(data, 9, mtime=0), None)
 
     if out.exists():
         shutil.rmtree(out)
