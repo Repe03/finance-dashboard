@@ -45,3 +45,4 @@ Indirizzo: https://repe03.github.io/finance-dashboard/ (serve la password).
 - La password si cambia in GitHub: Settings → Secrets and variables → Actions → `SITE_PASSWORD`. Vale dal giro successivo; sui dispositivi va riscritta.
 - Per forzare un ricalcolo completo: scheda Actions → "Aggiorna dashboard" → "Run workflow" → spunta "Ricalcola tutto".
 - Il codice è pubblico, le pagine e i dati online sono cifrati con la password.
+- L'app installata sul telefono si ricarica da sola quando esce una nuova versione (al rientro nell'app o ogni 5 minuti).
