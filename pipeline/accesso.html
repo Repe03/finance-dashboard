@@ -57,7 +57,24 @@
     return dec(await r.arrayBuffer());
   }
 
+  let versione = null;
+  async function leggiVersione() {
+    try {
+      const r = await realFetch("versione.json?t=" + Date.now(), { cache: "no-store" });
+      return r.ok ? (await r.json()).v : null;
+    } catch (e) { return null; }
+  }
+  // Nuova pubblicazione (codice o pagine)? Ricarico: con "Ricordami" rientra da solo.
+  async function controllaVersione() {
+    if (!versione) return;
+    const v = await leggiVersione();
+    if (v && v !== versione) location.reload();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") controllaVersione(); });
+  setInterval(controllaVersione, 5 * 60 * 1000);
+
   async function open(remember) {
+    versione = await leggiVersione();
     const bundle = JSON.parse(new TextDecoder().decode(await getEnc("app.enc")));  // errore se la password è sbagliata
     if (remember) {
       try { localStorage.setItem(STORE, JSON.stringify(Array.from(new Uint8Array(await crypto.subtle.exportKey("raw", key))))); } catch (e) {}

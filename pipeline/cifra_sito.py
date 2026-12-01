@@ -71,7 +71,10 @@ def main() -> None:
         "css": (src / "style.css").read_text(encoding="utf-8"),
         "js": js,
     }
-    (out / "app.enc").write_bytes(enc(json.dumps(bundle).encode("utf-8")))
+    raw = json.dumps(bundle).encode("utf-8")
+    (out / "app.enc").write_bytes(enc(raw))
+    # impronta della versione: l'app aperta la controlla e si ricarica da sola quando cambia
+    (out / "versione.json").write_text(json.dumps({"v": hashlib.sha256(raw).hexdigest()[:16]}))
     for f in (src / "data").glob("*.json"):
         (out / "data" / (f.name + ".enc")).write_bytes(enc(f.read_bytes()))
 
