@@ -21,7 +21,6 @@
   </div>
   <nav class="tabs">
     <a href="#mercati" data-tab="mercati">Mercati</a>
-    <a href="#opzioni" data-tab="opzioni">Opzioni SPX</a>
     <a href="#fondi" data-tab="fondi">Fondi</a>
     <a href="#portafoglio" data-tab="portafoglio">Portafoglio</a>
   </nav>
@@ -204,7 +203,8 @@
 </section>
 
 <!-- ============================================================ OPZIONI -->
-<section class="page" id="page-opzioni">
+<!-- Opzioni SPX: mostrate dentro Mercati → USA (tendina), qui solo in attesa -->
+<div id="opt-park" hidden><div id="page-opzioni">
   <div class="controls" style="justify-content:space-between">
     <div class="chips" id="opt-chips"></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -277,7 +277,7 @@
     <div class="tbl-wrap"><table class="t" id="opt-exp-table"></table></div>
     <div class="note" id="opt-method"></div>
   </div>
-</section>
+</div></div>
 
 <details class="card" style="margin-top:30px" id="sources-card">
   <summary class="kicker" style="cursor:pointer;margin:0">Stato delle fonti dati <span id="sources-sum" style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)"></span></summary>

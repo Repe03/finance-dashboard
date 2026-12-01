@@ -969,6 +969,9 @@ function renderMarkets() {
 }
 
 function renderMarketBody() {
+  // il dettaglio opzioni vive dentro Mercati → USA: prima di ridisegnare lo rimetto da parte
+  const opt = $("#page-opzioni");
+  if (opt && $("#opt-park")) $("#opt-park").appendChild(opt);
   const M = D.markets || {};
   const mk = MKTS[state.mkt];
   const L = liveMap();
@@ -993,7 +996,7 @@ function renderMarketBody() {
     if (O) {
       const v = O.views.tutte || Object.values(O.views).find(Boolean);
       const n = v.narrative;
-      html += block("Opzioni SPX in breve", `stima da dati Yahoo ritardati, livelli indicativi · <a class="more" href="#opzioni">dettaglio →</a>`, `<div class="card">
+      html += block("Opzioni SPX in breve", `stima da dati Yahoo ritardati, livelli indicativi`, `<div class="card">
         <div class="big-word" style="font-size:26px;margin:0 0 10px"><span class="${n.light === "verde" ? "pos" : n.light === "rosso" ? "neg" : "warn"}">${esc(n.regime)}</span></div>
         <div class="tiles" style="grid-template-columns:repeat(4,1fr);gap:8px">
           <div class="tile"><div class="t">Supporto</div><div class="v" style="font-size:17px">${lvl(v.put_wall)}</div>${v.put_wall_src === "volumi" ? `<div class="s">stima da volumi</div>` : ""}</div>
@@ -1001,6 +1004,17 @@ function renderMarketBody() {
           <div class="tile"><div class="t">Resistenza</div><div class="v" style="font-size:17px">${lvl(v.call_wall)}</div></div>
           <div class="tile"><div class="t">Movimento atteso</div><div class="v" style="font-size:17px">±${num(O.summary.expected_move, 0)}</div><div class="s">${pct(O.summary.expected_move_pct, 2, false)}</div></div>
         </div></div>`);
+      html += `<details class="card" id="opt-details" style="margin-top:12px"${state.optOpen ? " open" : ""}>
+        <summary class="kicker" style="cursor:pointer;margin:0">Opzioni SPX: dettaglio <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)">gamma, livelli e scadenze</span></summary>
+        <div id="opt-slot" style="margin-top:12px"></div></details>`;
+      post.push(() => {
+        const det = $("#opt-details"), op = $("#page-opzioni");
+        if (!det || !op) return;
+        $("#opt-slot").appendChild(op);
+        const draw = () => { if (det.open) { try { renderOptions(); } catch (e) { console.error(e); } } };
+        det.addEventListener("toggle", () => { state.optOpen = det.open; draw(); });
+        draw();
+      });
     }
     post.push(() => {
       seg($("#eq-seg"), [["settori", "Settori"], ["fattori", "Fattori"]], state.eqGroup === "paesi" ? (state.eqGroup = "settori") : state.eqGroup,
@@ -2314,7 +2328,10 @@ const rendered = {};
 function show(tab) {
   if (tab === "panoramica") tab = "fondi";
   if (tab === "oggi" || tab === "quadro") tab = "mercati";
-  if (tab === "opzioni" && window.SHOW_OPTIONS === false) tab = "mercati";
+  if (tab === "opzioni") {  // la pagina Opzioni ora è dentro Mercati → USA
+    tab = "mercati";
+    if (window.SHOW_OPTIONS !== false) { state.mkt = "usa"; state.optOpen = true; delete rendered.mercati; }
+  }
   if (!["mercati", "opzioni", "fondi", "portafoglio"].includes(tab)) tab = "mercati";
   state.tab = tab;
   document.querySelectorAll("section.page").forEach((s) => s.classList.toggle("active", s.id === `page-${tab}`));
