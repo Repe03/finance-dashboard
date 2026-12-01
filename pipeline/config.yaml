@@ -1,0 +1,317 @@
+# Finance Dashboard: configurazione della pipeline dati.
+# I ticker sono quelli di Yahoo Finance (cerca il titolo su finance.yahoo.com e copia il simbolo).
+
+# Pagina "Fondi": i fondi scelti da King (26/11/2026), ognuno confrontato con il suo ETF benchmark.
+# ticker = simbolo Yahoo del fondo (se vuoto, la dashboard lo cerca da sola partendo dall'ISIN);
+# benchmark = ETF di confronto (solo come metro di paragone: i fondi restano quelli della piattaforma ING).
+# Il ticker del benchmark può essere una lista di alternative: viene usata la prima che ha dati.
+# valuta: "USD" se il benchmark è quotato in dollari (viene convertito in euro col cambio EUR/USD).
+# Lo storico lungo dei fondi arriva dal Financial Times (dal lancio), cercato per ISIN; Yahoo aggiunge gli ultimi giorni.
+fondi:
+  benchmark: { ticker: "SWDA.MI", name: "MSCI World (SWDA)" }   # usato solo se un fondo non ne ha uno suo
+  mercato: { ticker: "SWDA.MI", name: "MSCI World (SWDA)" }     # azionario globale: crolli e decorrelazione di ogni fondo
+  # indicatori quant: ETF quotati negli USA (in dollari, convertiti in euro), con storico lungo su Yahoo
+  fattori:
+    # sfiducia verso gli USA = S&P 500 meno azionario sviluppato fuori dagli USA (MSCI EAFE)
+    spread: { usa: "SPY", resto: "EFA" }
+    # analisi di stile (Sharpe 1992): il fondo viene "ricostruito" come mix di questi indici
+    stile:
+      - ["IWD", "USA large value"]
+      - ["IWF", "USA large growth"]
+      - ["IWM", "USA small cap"]
+      - ["EFV", "Sviluppati ex-USA value"]
+      - ["EFG", "Sviluppati ex-USA growth"]
+      - ["EEM", "Emergenti azioni"]
+      - ["IEF", "Treasury USA 7-10 anni"]
+      - ["BWX", "Governativi internazionali"]
+      - ["LQD", "Corporate USA investment grade"]
+      - ["HYG", "High yield USA"]
+      - ["EMB", "Obbligazioni emergenti $"]
+      - ["SHV", "Monetario in dollari"]
+    stile_eur:
+      - ["XEON.MI", "Monetario in euro"]
+  assets:
+    # --- azionario core
+    - { ticker: "0P00008Y7E.F", isin: "LU1883833789", name: "Amundi Global Equity (attivo)", categoria: "Azionario core",
+        benchmark: { ticker: "SWDA.MI", name: "iShares Core MSCI World" } }
+    - { ticker: "0P00016M6Y.F", isin: "LU1278928491", name: "BSF Systematic World Equity", categoria: "Azionario core",
+        benchmark: { ticker: "SWDA.MI", name: "iShares Core MSCI World" } }
+    # --- azionario satelliti
+    - { ticker: "", isin: "LU0331285766", isin_storico: "LU0147403330", name: "BGF Systematic Global SmallCap", categoria: "Azionario satellite",
+        benchmark: { ticker: "IUSN.DE", name: "iShares MSCI World Small Cap" } }
+    - { ticker: "0P000091FC.F", isin: "LU0245181838", name: "GS Global Small Cap CORE Equity", categoria: "Azionario satellite",
+        benchmark: { ticker: "IUSN.DE", name: "iShares MSCI World Small Cap" } }
+    - { ticker: "", isin: "LU0329206832", name: "JPM Japan Strategic Value (non coperto)", categoria: "Azionario satellite",
+        benchmark: { ticker: ["SJPA.MI", "SJPA.L", "IJPA.AS"], name: "iShares Core MSCI Japan IMI" } }
+    - { ticker: "", isin: "LU0117858752", name: "JPM Europe Strategic Value", categoria: "Azionario satellite",
+        benchmark: { ticker: ["IEFV.MI", "CEMS.DE"], name: "iShares MSCI Europe Value Factor" } }
+    # aggiunto da King il 27/11/2026: dividendi globali, tilt value e meno USA
+    - { ticker: "", isin: "LU0261951957", name: "Fidelity Global Dividend Plus", categoria: "Azionario satellite",
+        benchmark: { ticker: ["VGWD.DE", "VHYL.MI"], name: "Vanguard FTSE All-World High Dividend Yield" } }
+    - { ticker: "0P00000SHL.F", isin: "LU1882448407", name: "Amundi Emerging Europe, Middle East & Africa", categoria: "Azionario satellite",
+        benchmark: { ticker: "EIMI.MI", name: "iShares Core MSCI EM IMI (manca un ETF EMEA)" } }
+    - { ticker: "0P00015LRD.F", isin: "LU1206943596", name: "Fidelity Fast Emerging Markets", categoria: "Azionario satellite",
+        benchmark: { ticker: "EIMI.MI", name: "iShares Core MSCI EM IMI" } }
+    # --- obbligazionario
+    - { ticker: "0P00000KYK.F", isin: "LU1882452938", name: "Amundi Emerging Markets Bond", categoria: "Obbligazionario",
+        benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond" } }
+    - { ticker: "0P0000X3C5.F", isin: "LU1882458380", name: "Amundi EM Corporate High Yield Bond", categoria: "Obbligazionario",
+        benchmark: { ticker: "EMCR.L", name: "iShares J.P. Morgan $ EM Corp Bond", valuta: "USD" } }
+    - { ticker: "0P0001CXEC.F", isin: "LU1786037017", name: "BSF Emerging Markets Short Duration Bond", categoria: "Obbligazionario",
+        benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond (durata più lunga)" } }
+    - { ticker: "0P0001CDMQ.F", isin: "LU1731833569", name: "Fidelity Global Short Duration Income (coperto EUR)", categoria: "Obbligazionario",
+        benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
+    - { ticker: "0P0000VZ7X.F", isin: "LU0766124712", name: "Fidelity Global Short Duration Income (non coperto)", categoria: "Obbligazionario",
+        benchmark: { ticker: "AGGG.L", name: "iShares Core Global Aggregate Bond", valuta: "USD" } }
+    - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
+        benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
+    - { ticker: "0P0001QEPD.F", isin: "LU2577889384", name: "MSIF Floating Rate ABS (rendimento assoluto)", categoria: "Obbligazionario",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
+    # classe in dollari: confrontata con i T-bill USA, entrambi in dollari
+    - { ticker: "0P0001R3GX", isin: "LU2607190688", name: "MSIF Global Macro (obbligazionario, in USD)", categoria: "Obbligazionario",
+        benchmark: { ticker: ["IB01.L", "IB01.MI"], name: "iShares $ Treasury 0-1 anno (in USD)" } }
+    # --- azionario settoriale (aggiunti da King il 26/11/2026; tolto Schroder QEP Global Active Value)
+    - { ticker: "", isin: "LU0208853944", name: "JPM Global Natural Resources", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["XDWM.DE", "XDWM.MI"], name: "Xtrackers MSCI World Materials (indice vero: S&P Global Mining & Energy)" } }
+    - { ticker: "", isin: "LU0114723033", name: "Fidelity Global Industrials", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["XDWI.DE", "XDWI.MI"], name: "Xtrackers MSCI World Industrials" } }
+    - { ticker: "", isin: "LU0115773425", name: "Fidelity Global Technology", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["XDWT.DE", "XDWT.MI"], name: "Xtrackers MSCI World Information Technology" } }
+    # aggiunti da King il 27/11/2026: settoriali BlackRock, classe C2 EUR (quella presente su ING).
+    # isin_storico = la stessa classe C2 quotata in dollari: FT ha solo quella, la dashboard la converte in euro
+    - { ticker: "", isin: "LU0331289594", isin_storico: "LU0147402951", name: "BGF World Gold", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["GDX.MI", "G2X.DE"], name: "VanEck Gold Miners (indice vero: FTSE Gold Mines)" } }
+    - { ticker: "", isin: "LU0331289248", isin_storico: "LU0147400070", name: "BGF World Energy", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["XDW0.DE", "XDW0.MI"], name: "Xtrackers MSCI World Energy" } }
+    - { ticker: "", isin: "LU0331289321", isin_storico: "LU0147401128", name: "BGF World Financials", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["XDWF.DE", "XDWF.MI"], name: "Xtrackers MSCI World Financials (indice vero: MSCI ACWI Financials)" } }
+    # aggiunto da King il 27/11/2026: tematico megatrend con entrata graduale, lanciato a marzo 2025 (storico corto). Classe R EUR da confermare su ING
+    - { ticker: "", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["IUSQ.DE", "SSAC.MI"], name: "iShares MSCI ACWI" } }
+    # --- ritorno assoluto: confronto con il monetario in euro
+    - { ticker: "0P00019UYD.F", isin: "LU1508158513", name: "BSF Systematic Asia Pacific Equity Absolute Return", categoria: "Ritorno assoluto",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
+    - { ticker: "0P000137EN.F", isin: "LU1069251277", name: "BSF Systematic Global Equity Absolute Return", categoria: "Ritorno assoluto",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
+    - { ticker: "0P00017ML7.F", isin: "LU1373035150", name: "BSF Systematic Style Factor Absolute Return", categoria: "Ritorno assoluto",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
+    - { ticker: "", isin: "LU0107768136", name: "Schroder ISF Inflation Plus (anti inflazione)", categoria: "Ritorno assoluto",
+        benchmark: { ticker: ["IBCI.MI", "IBCI.AS"], name: "iShares € Inflation Linked Govt Bond" } }
+  storico_dal: "2005-01-01"
+
+# Pagina "Mercati" > USA, regimi macro: quadranti e polarizzazione si calcolano solo su strumenti con
+# storico lungo (i fondi hanno troppi pochi mesi per regime). Un indice viene escluso se ha meno di
+# min_anni di dati in comune con i dati macro della regione.
+regimi:
+  storico_dal: "1970-01-01"
+  min_anni: 20
+  indici:
+    - ["^GSPC", "S&P 500"]
+    - ["^DJI", "Dow Jones"]
+    - ["^NDX", "Nasdaq 100"]
+    - ["^RUT", "Russell 2000 (small cap)"]
+    - ["^GDAXI", "DAX"]
+    - ["^FTSE", "FTSE 100"]
+    - ["^N225", "Nikkei 225"]
+    - ["^HSI", "Hang Seng"]
+    - ["EEM", "Emergenti (EEM)"]
+    - ["VUSTX", "Treasury lunghi (fondo Vanguard)"]
+    - ["VFITX", "Treasury medi (fondo Vanguard)"]
+    - ["VWEHX", "High yield USA (fondo Vanguard)"]
+    - ["GC=F", "Oro"]
+  # settori USA: ETF Select Sector SPDR (dal 1998); XLC e XLRE sono troppo recenti e vengono esclusi
+  settori:
+    - ["XLK", "Tecnologia"]
+    - ["XLF", "Finanziari"]
+    - ["XLE", "Energia"]
+    - ["XLV", "Salute"]
+    - ["XLY", "Consumi discrezionali"]
+    - ["XLP", "Beni di prima necessità"]
+    - ["XLI", "Industriali"]
+    - ["XLB", "Materiali"]
+    - ["XLU", "Utility"]
+    - ["XLRE", "Immobiliare"]
+    - ["XLC", "Comunicazioni"]
+  # fattori: dove gli ETF sono recenti uso fondi indicizzati Vanguard con storico più lungo
+  fattori:
+    - ["VIVAX", "Value (Vanguard, dal 1992)"]
+    - ["VIGRX", "Growth (Vanguard, dal 1992)"]
+    - ["NAESX", "Small cap (Vanguard)"]
+    - ["VIMSX", "Mid cap (Vanguard, dal 1998)"]
+    - ["RSP", "S&P 500 equipesato"]
+    - ["VTV", "Value (ETF)"]
+    - ["VUG", "Growth (ETF)"]
+    - ["MTUM", "Momentum"]
+    - ["QUAL", "Quality"]
+    - ["USMV", "Bassa volatilità"]
+
+# Pagina "Mercati": tabelle giornaliere.
+mercati:
+  paesi:
+    - ["^GSPC", "S&P 500"]
+    - ["^NDX", "Nasdaq 100"]
+    - ["^RUT", "Russell 2000"]
+    - ["^STOXX50E", "Euro Stoxx 50"]
+    - ["^GDAXI", "DAX"]
+    - ["^FCHI", "CAC 40"]
+    - ["FTSEMIB.MI", "FTSE MIB"]
+    - ["^FTSE", "FTSE 100"]
+    - ["^SSMI", "SMI"]
+    - ["^N225", "Nikkei 225"]
+    - ["^HSI", "Hang Seng"]
+    - ["EEM", "Emergenti (EEM)"]
+    - ["^STOXX", "STOXX Europe 600"]
+    - ["^IBEX", "IBEX 35"]
+    - ["^AEX", "AEX"]
+  asia:
+    - ["000001.SS", "Shanghai Composite"]
+    - ["^KS11", "Kospi (Corea)"]
+    - ["^TWII", "Taiwan"]
+    - ["^BSESN", "Sensex (India)"]
+    - ["^AXJO", "ASX 200 (Australia)"]
+    - ["^STI", "Straits Times (Singapore)"]
+  # Settori europei: ETF iShares STOXX Europe 600 quotati a Francoforte (Xetra)
+  settori_europa:
+    - ["EXV1.DE", "Banche"]
+    - ["EXH5.DE", "Assicurazioni"]
+    - ["EXV3.DE", "Tecnologia"]
+    - ["EXV4.DE", "Salute"]
+    - ["EXH4.DE", "Industriali"]
+    - ["EXH1.DE", "Petrolio e gas"]
+    - ["EXH9.DE", "Utility"]
+    - ["EXV6.DE", "Materie prime"]
+    - ["EXV5.DE", "Auto"]
+    - ["EXH3.DE", "Alimentari e bevande"]
+    - ["EXH7.DE", "Beni per la persona e la casa"]
+    - ["EXV2.DE", "Telecomunicazioni"]
+    - ["EXV8.DE", "Costruzioni"]
+  valute_asia:
+    - ["JPY=X", "USD/JPY"]
+    - ["CNY=X", "USD/CNY"]
+    - ["INR=X", "USD/INR"]
+    - ["KRW=X", "USD/KRW"]
+    - ["AUDUSD=X", "AUD/USD"]
+  settori:
+    - ["XLK", "Tecnologia"]
+    - ["XLC", "Comunicazioni"]
+    - ["XLY", "Consumi discrezionali"]
+    - ["XLF", "Finanziari"]
+    - ["XLI", "Industriali"]
+    - ["XLB", "Materiali"]
+    - ["XLE", "Energia"]
+    - ["XLV", "Salute"]
+    - ["XLP", "Beni di prima necessità"]
+    - ["XLU", "Utility"]
+    - ["XLRE", "Immobiliare"]
+  fattori:
+    - ["VTV", "Value"]
+    - ["VUG", "Growth"]
+    - ["MTUM", "Momentum"]
+    - ["QUAL", "Quality"]
+    - ["USMV", "Bassa volatilità"]
+    - ["IWM", "Small cap"]
+    - ["RSP", "S&P 500 equipesato"]
+  volatilita:
+    - ["^VIX9D", "VIX 9 giorni"]
+    - ["^VIX", "VIX (30 giorni)"]
+    - ["^VIX3M", "VIX 3 mesi"]
+    - ["^VIX6M", "VIX 6 mesi"]
+    - ["^VXN", "VXN (vol Nasdaq 100)"]
+    - ["^RVX", "RVX (vol Russell 2000)"]
+    - ["^VVIX", "VVIX (vol del VIX)"]
+    - ["^SKEW", "SKEW (code)"]
+    - ["^MOVE", "MOVE (vol Treasury)"]
+    - ["^OVX", "OVX (vol petrolio)"]
+    - ["^GVZ", "GVZ (vol oro)"]
+  materie_prime:
+    - ["GC=F", "Oro"]
+    - ["SI=F", "Argento"]
+    - ["CL=F", "Petrolio WTI"]
+    - ["BZ=F", "Petrolio Brent"]
+    - ["HG=F", "Rame"]
+    - ["NG=F", "Gas naturale USA"]
+    - ["TTF=F", "Gas TTF (Europa)"]
+    - ["DX-Y.NYB", "Dollar index"]
+    - ["EURUSD=X", "EUR/USD"]
+    - ["JPY=X", "USD/JPY"]
+    - ["BTC-USD", "Bitcoin"]
+
+# Pagine "Quadro" e "Mercati": prezzi del giorno (ritardo ~15 minuti), aggiornati ogni pochi minuti.
+live:
+  - id: indici
+    title: Indici azionari
+    kind: price
+    items:
+      - ["^GSPC", "S&P 500"]
+      - ["^NDX", "Nasdaq 100"]
+      - ["^RUT", "Russell 2000"]
+      - ["^STOXX50E", "Euro Stoxx 50"]
+      - ["^GDAXI", "DAX"]
+      - ["FTSEMIB.MI", "FTSE MIB"]
+      - ["^FCHI", "CAC 40"]
+      - ["^FTSE", "FTSE 100"]
+      - ["^SSMI", "SMI"]
+      - ["^N225", "Nikkei 225"]
+      - ["^HSI", "Hang Seng"]
+      - ["EEM", "Emergenti (EEM)"]
+      - ["^STOXX", "STOXX Europe 600"]
+      - ["^IBEX", "IBEX 35"]
+      - ["^AEX", "AEX"]
+      - ["000001.SS", "Shanghai"]
+      - ["^KS11", "Kospi"]
+      - ["^TWII", "Taiwan"]
+      - ["^BSESN", "Sensex"]
+      - ["^AXJO", "ASX 200"]
+  - id: volatilita
+    title: Volatilità
+    kind: level
+    items:
+      - ["^VIX", "VIX"]
+      - ["^VIX3M", "VIX 3 mesi"]
+      - ["^VXN", "VXN Nasdaq"]
+      - ["^MOVE", "MOVE Treasury"]
+  - id: tassi
+    title: Tassi USA
+    kind: rate
+    items:
+      - ["^IRX", "T-bill 3 mesi"]
+      - ["^FVX", "Treasury 5A"]
+      - ["^TNX", "Treasury 10A"]
+      - ["^TYX", "Treasury 30A"]
+  - id: valute_materie_prime
+    title: Valute e materie prime
+    kind: price
+    items:
+      - ["EURUSD=X", "EUR/USD"]
+      - ["EURCHF=X", "EUR/CHF"]
+      - ["JPY=X", "USD/JPY"]
+      - ["DX-Y.NYB", "Dollar index"]
+      - ["GC=F", "Oro"]
+      - ["CL=F", "Petrolio WTI"]
+      - ["BZ=F", "Brent"]
+      - ["HG=F", "Rame"]
+      - ["TTF=F", "Gas TTF"]
+      - ["BTC-USD", "Bitcoin"]
+      - ["CNY=X", "USD/CNY"]
+  - id: settori
+    title: Settori USA
+    kind: price
+    items:
+      - ["XLK", "Tecnologia"]
+      - ["XLC", "Comunicazioni"]
+      - ["XLY", "Consumi discr."]
+      - ["XLF", "Finanziari"]
+      - ["XLI", "Industriali"]
+      - ["XLB", "Materiali"]
+      - ["XLE", "Energia"]
+      - ["XLV", "Salute"]
+      - ["XLP", "Prima necessità"]
+      - ["XLU", "Utility"]
+      - ["XLRE", "Immobiliare"]
+
+# Frequenza degli aggiornamenti quando la dashboard è avviata (minuti).
+aggiornamento:
+  prezzi_minuti: 5
+  opzioni_minuti: 15
+  analisi_complete_ore: 12
+  porta: 8000

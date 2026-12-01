@@ -1,0 +1,5 @@
+pipeline/cache/
+pipeline/.installato
+_sito/
+__pycache__/
+*.pyc

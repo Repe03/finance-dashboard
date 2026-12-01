@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Finance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<style id="login-css">
+  body.lock{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1115;color:#e8e8ea;font-family:Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+  .box{width:100%;max-width:360px;background:#171a21;border:1px solid #2a2e38;border-radius:14px;padding:28px 24px}
+  .box h1{font-family:"Archivo Black",sans-serif;font-size:22px;margin:0 0 6px}
+  .box p{color:#9aa0ab;font-size:14px;margin:0 0 18px}
+  .box input[type=password]{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #333846;background:#0f1115;color:#fff;font-size:16px}
+  .box label{display:flex;gap:8px;align-items:center;font-size:14px;color:#9aa0ab;margin:14px 0}
+  .box button{width:100%;padding:12px;border:0;border-radius:9px;background:#e8e8ea;color:#0f1115;font-weight:700;font-size:16px;cursor:pointer}
+  .err{color:#ff7a7a;font-size:14px;min-height:20px;margin-top:10px}
+</style>
+</head>
+<body class="lock">
+<form class="box" id="f">
+  <h1>Finance Dashboard</h1>
+  <p>Area privata. Inserisci la password.</p>
+  <input type="password" id="p" autocomplete="current-password" autofocus>
+  <label><input type="checkbox" id="r" checked> Ricordami su questo dispositivo</label>
+  <button type="submit" id="b">Entra</button>
+  <div class="err" id="e"></div>
+</form>
+<script>
+(function () {
+  const SALT = Uint8Array.from(atob("__SALT__"), (c) => c.charCodeAt(0));
+  const ITER = __ITER__;
+  const STORE = "fd-chiave";
+  let key = null;
+  const realFetch = window.fetch.bind(window);
+
+  async function derive(pwd) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pwd), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: SALT, iterations: ITER, hash: "SHA-256" }, base,
+      { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+  }
+  async function dec(buf) {
+    const b = new Uint8Array(buf);
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12));
+  }
+  async function getEnc(url) {
+    const r = await realFetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    return dec(await r.arrayBuffer());
+  }
+
+  async function open(remember) {
+    const bundle = JSON.parse(new TextDecoder().decode(await getEnc("app.enc")));  // errore se la password è sbagliata
+    if (remember) {
+      try { localStorage.setItem(STORE, JSON.stringify(Array.from(new Uint8Array(await crypto.subtle.exportKey("raw", key))))); } catch (e) {}
+    }
+    // i dati della pagina arrivano cifrati: li decifro al volo quando l'app li chiede
+    window.fetch = async (input, init) => {
+      const u = typeof input === "string" ? input : input.url;
+      const m = u.match(/(?:^|\/)data\/([\w-]+)\.json/);
+      if (!m) return realFetch(input, init);
+      try {
+        const plain = await getEnc("data/" + m[1] + ".json.enc");
+        return new Response(plain, { status: 200, headers: { "Content-Type": "application/json" } });
+      } catch (e) { return new Response("", { status: 404 }); }
+    };
+    document.getElementById("login-css").remove();
+    document.body.className = "";
+    const st = document.createElement("style"); st.textContent = bundle.css; document.head.appendChild(st);
+    document.body.innerHTML = bundle.html;
+    for (const code of bundle.js) {
+      const s = document.createElement("script"); s.textContent = code; document.body.appendChild(s);
+    }
+  }
+
+  async function auto() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+    if (!saved) return;
+    try {
+      key = await crypto.subtle.importKey("raw", new Uint8Array(saved), "AES-GCM", true, ["decrypt"]);
+      await open(false);
+    } catch (e) {
+      // password cambiata: la chiave salvata non vale più (se è solo la rete, la tengo)
+      if (e && e.name === "OperationError") { try { localStorage.removeItem(STORE); } catch (_) {} }
+      key = null;
+    }
+  }
+
+  document.getElementById("f").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = document.getElementById("b"), err = document.getElementById("e");
+    btn.disabled = true; btn.textContent = "Verifico…"; err.textContent = "";
+    try {
+      key = await derive(document.getElementById("p").value);
+      await open(document.getElementById("r").checked);
+    } catch (e) {
+      err.textContent = "Password non corretta.";
+      btn.disabled = false; btn.textContent = "Entra";
+    }
+  });
+  auto();
+})();
+</script>
+</body>
+</html>

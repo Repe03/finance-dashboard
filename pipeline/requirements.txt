@@ -1,0 +1,7 @@
+pandas>=2.0
+numpy
+scipy
+requests
+pyyaml
+xlrd>=2.0
+yfinance>=0.2.54
