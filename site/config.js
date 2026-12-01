@@ -4,6 +4,6 @@
 // Lasciato vuoto, la pagina usa i dati dimostrativi in site/data/.
 window.DATA_URL = "";
 
-// Sezione Opzioni SPX: nascosta su richiesta di King (27/11/2026) finché i dati di open interest non sono affidabili.
+// Sezione Opzioni SPX: nascosta il 27/11/2026, rimessa da King il 01/12/2026 (dati Yahoo, stima indicativa).
 // Metti true per farla ricomparire (pagina Opzioni e riquadro in Mercati).
-window.SHOW_OPTIONS = false;
+window.SHOW_OPTIONS = true;

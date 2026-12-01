@@ -984,7 +984,7 @@ function renderMarketBody() {
     if (O) {
       const v = O.views.tutte || Object.values(O.views).find(Boolean);
       const n = v.narrative;
-      html += block("Opzioni SPX in breve", `<a class="more" href="#opzioni">dettaglio →</a>`, `<div class="card">
+      html += block("Opzioni SPX in breve", `stima da dati Yahoo ritardati, livelli indicativi · <a class="more" href="#opzioni">dettaglio →</a>`, `<div class="card">
         <div class="big-word" style="font-size:26px;margin:0 0 10px"><span class="${n.light === "verde" ? "pos" : n.light === "rosso" ? "neg" : "warn"}">${esc(n.regime)}</span></div>
         <div class="tiles" style="grid-template-columns:repeat(4,1fr);gap:8px">
           <div class="tile"><div class="t">Supporto</div><div class="v" style="font-size:17px">${lvl(v.put_wall)}</div>${v.put_wall_src === "volumi" ? `<div class="s">stima da volumi</div>` : ""}</div>
