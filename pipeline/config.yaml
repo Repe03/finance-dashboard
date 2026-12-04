@@ -63,6 +63,9 @@ fondi:
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0000VZ7X.F", isin: "LU0766124712", name: "Fidelity Global Short Duration Income (non coperto)", categoria: "Obbligazionario",
         benchmark: { ticker: "AGGG.L", name: "iShares Core Global Aggregate Bond", valuta: "USD" } }
+    # aggiunto da King il 04/12/2026: classe A-Acc-EUR (hedged), presente su ING Easypack
+    - { ticker: "", isin: "LU0882574998", name: "Fidelity Global Income (coperto EUR)", categoria: "Obbligazionario",
+        benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
     - { ticker: "0P0001QEPD.F", isin: "LU2577889384", name: "MSIF Floating Rate ABS (rendimento assoluto)", categoria: "Obbligazionario",
