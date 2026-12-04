@@ -1979,6 +1979,14 @@ function pfUpdate() {
 
 function pfChart(P, i0, i1) {
   const O = D.overview, dates = O.weekly.dates;
+  // di base solo il portafoglio; ETF benchmark e azionario globale si aggiungono con le caselle sopra il grafico
+  const mName = O.mercato?.name || "Azionario globale";
+  $("#pf-show-m-name").textContent = mName;
+  $("#pf-show-b").checked = !!state.pf.showB;
+  $("#pf-show-m").checked = !!state.pf.showM;
+  $("#pf-show-b").onchange = (e) => { state.pf.showB = e.target.checked; pfSaveCurrent(); pfChart(P, i0, i1); };
+  $("#pf-show-m").onchange = (e) => { state.pf.showM = e.target.checked; pfSaveCurrent(); pfChart(P, i0, i1); };
+  const colB = C.s2, colM = C.gray;
   const base = P.nav[i0];
   const line = (v, ref) => {
     const j0 = Math.max(i0, v.findIndex(isNum));
@@ -1991,14 +1999,14 @@ function pfChart(P, i0, i1) {
   const pnav = line(P.nav, P.nav);
   const series = [
     { name: "Portafoglio", type: "line", data: pnav, showSymbol: false, lineStyle: { width: 2.2, color: C.s1 }, itemStyle: { color: C.s1 } },
-    { name: "Stessi pesi sugli ETF benchmark", type: "line", data: line(P.bnav, P.nav), showSymbol: false, lineStyle: { width: 1.5, color: C.s2 }, itemStyle: { color: C.s2 } },
-    { name: O.mercato?.name || "Azionario globale", type: "line", data: line(P.mnav, P.nav), showSymbol: false, lineStyle: { width: 1.2, color: C.gray, type: "dashed" }, itemStyle: { color: C.gray } },
+    ...(state.pf.showB ? [{ name: "Stessi pesi sugli ETF benchmark", type: "line", data: line(P.bnav, P.nav), showSymbol: false, lineStyle: { width: 1.5, color: colB }, itemStyle: { color: colB } }] : []),
+    ...(state.pf.showM ? [{ name: mName, type: "line", data: line(P.mnav, P.nav), showSymbol: false, lineStyle: { width: 1.2, color: colM, type: "dashed" }, itemStyle: { color: colM } }] : []),
   ];
   if (state.pf.proxy && P.realAll > i0) {
     series[0].markArea = { silent: true, itemStyle: { color: "rgba(250,178,25,.07)" }, label: { color: C.muted, fontSize: 11, position: "insideTop" },
       data: [[{ name: "in parte stimato con i benchmark", xAxis: dates[i0] }, { xAxis: dates[P.realAll] }]] };
   }
-  $("#pf-chart-sub").textContent = "Base 100 all'inizio del periodo. Le linee di confronto partono dal livello del portafoglio quando i loro dati iniziano.";
+  $("#pf-chart-sub").textContent = "Base 100 all'inizio del periodo." + (state.pf.showB || state.pf.showM ? " Le linee di confronto partono dal livello del portafoglio quando i loro dati iniziano." : "");
   chart("pf-chart").setOption({
     animation: false, grid: { left: 50, right: 20, top: 40, bottom: 30 },
     legend: { top: 0, textStyle: { color: C.text2 }, itemWidth: 14, itemHeight: 8 },
@@ -2018,7 +2026,8 @@ function pfChart(P, i0, i1) {
     xAxis: { ...baseAxis, type: "time" }, yAxis: { ...baseAxis, type: "value", max: 0, axisLabel: { color: C.muted, formatter: "{value}%" } },
     series: [
       { name: "Portafoglio", type: "line", data: dd(P.nav), showSymbol: false, lineStyle: { width: 1.5, color: C.s1 }, areaStyle: { color: "rgba(57,135,229,.18)" }, itemStyle: { color: C.s1 } },
-      { name: O.mercato?.name || "Azionario globale", type: "line", data: dd(P.mnav), showSymbol: false, lineStyle: { width: 2, color: C.s2 }, itemStyle: { color: C.s2 }, z: 3 },
+      ...(state.pf.showB ? [{ name: "Stessi pesi sugli ETF benchmark", type: "line", data: dd(P.bnav), showSymbol: false, lineStyle: { width: 1.5, color: colB }, itemStyle: { color: colB }, z: 3 }] : []),
+      ...(state.pf.showM ? [{ name: mName, type: "line", data: dd(P.mnav), showSymbol: false, lineStyle: { width: 1.2, color: colM, type: "dashed" }, itemStyle: { color: colM }, z: 3 }] : []),
     ],
   }, true);
 }
