@@ -1411,7 +1411,7 @@ const pfStore = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente memoria del browser: va bene lo stesso */ } },
 };
-state.pf = Object.assign({ w: null, reb: "A", period: "MAX", proxy: true, name: "" }, pfStore.get(PF_KEY, {}));
+state.pf = Object.assign({ w: null, catw: {}, reb: "A", period: "MAX", proxy: true, name: "" }, pfStore.get(PF_KEY, {}));
 
 function pfAssets() { return D.overview.assets; }
 
@@ -1427,6 +1427,63 @@ function pfExample() {
 
 function pfSaveCurrent() { pfStore.set(PF_KEY, state.pf); }
 
+/* --- pesi per categoria: state.pf.catw = { categoria: quota % }.
+   Una categoria con fondi ha come quota la somma dei pesi dei suoi fondi; una senza fondi tiene la quota
+   scritta, che verrà data ai fondi di quella categoria appena li aggiungi. */
+function pfCatOf(k) { return (D.overview.assets.find((a) => a.ticker === k) || {}).categoria || "Altri"; }
+function pfCatList() { return [...new Set(D.overview.assets.map((a) => a.categoria || "Altri"))]; }
+// porta i fondi della categoria c alla quota target, tenendo le proporzioni tra loro (parti uguali se sono tutti a zero)
+function pfFitCat(c, target) {
+  const ks = Object.keys(state.pf.w).filter((k) => pfCatOf(k) === c);
+  if (!ks.length) return;
+  const s = ks.reduce((a, k) => a + (+state.pf.w[k] || 0), 0);
+  ks.forEach((k) => { state.pf.w[k] = +(s > 0 ? (+state.pf.w[k] || 0) * target / s : target / ks.length).toFixed(1); });
+  // l'arrotondamento al decimale va sul fondo più grande, così la categoria fa esattamente la quota
+  const diff = target - ks.reduce((a, k) => a + state.pf.w[k], 0);
+  const big = ks.reduce((m, k) => (state.pf.w[k] > state.pf.w[m] ? k : m), ks[0]);
+  state.pf.w[big] = Math.max(0, +(state.pf.w[big] + diff).toFixed(1));
+}
+function pfSyncCat() {
+  if (!state.pf.catw) state.pf.catw = {};
+  const by = {};
+  Object.keys(state.pf.w).forEach((k) => { const c = pfCatOf(k); by[c] = (by[c] || 0) + (+state.pf.w[k] || 0); });
+  Object.entries(by).forEach(([c, v]) => { state.pf.catw[c] = +v.toFixed(1); });
+}
+// i pulsanti che riscrivono tutti i pesi tolgono le quote rimaste alle categorie senza fondi
+function pfDropEmptyCat() {
+  const used = new Set(Object.keys(state.pf.w).map(pfCatOf));
+  Object.keys(state.pf.catw || {}).forEach((c) => { if (!used.has(c)) delete state.pf.catw[c]; });
+}
+function pfCatw() {
+  const box = $("#pf-catw");
+  if (!box) return;
+  const cw = state.pf.catw || {};
+  const cats = pfCatList();
+  const tot = cats.reduce((a, c) => a + (isNum(cw[c]) ? cw[c] : 0), 0);
+  const ok = Math.abs(tot - 100) < 0.05;
+  $("#pf-catw-tot").innerHTML = `<span class="${ok ? "" : "warn"}">Somma delle categorie <b>${num(tot, 1)}%</b>${ok ? "" : tot < 100 ? ` · mancano <b>${num(100 - tot, 1)}%</b>` : ` · oltre il 100% di <b>${num(tot - 100, 1)}%</b>`}</span>`;
+  // mentre scrivi in una casella non ridisegno le righe, altrimenti perdi il cursore
+  if (box.contains(document.activeElement)) return;
+  box.innerHTML = cats.map((c) => {
+    const n = Object.keys(state.pf.w).filter((k) => pfCatOf(k) === c).length;
+    const v = cw[c];
+    return `<label class="ss-catw-row ${n ? "" : "off"}"><span><span style="color:${PF_CAT_COLOR[c] || "#64748b"}">●</span> ${esc(c)}</span>
+      <small>${n ? `${n} ${n === 1 ? "fondo" : "fondi"}` : "nessun fondo"}</small>
+      <input class="ss-in" type="number" min="0" max="100" step="1" data-c="${esc(c)}" value="${isNum(v) ? v : ""}" placeholder="%"></label>`;
+  }).join("");
+  box.oninput = (e) => {
+    const c = e.target.dataset.c;
+    if (!c) return;
+    const raw = String(e.target.value).trim().replace(",", ".");
+    const v = parseFloat(raw);
+    if (raw === "" || !isFinite(v) || v < 0) { delete state.pf.catw[c]; pfCatw(); return; }
+    state.pf.catw[c] = v;
+    pfFitCat(c, v);
+    pfList(); pfStale();
+  };
+  box.onchange = () => pfCatw(); // uscendo dalla casella aggiorno il conteggio
+}
+
 const PF_COLORS = ["#d42b2b", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#14b8a6", "#a855f7", "#eab308", "#64748b", "#ef4444", "#22d3ee"];
 const PF_CAT_COLOR = { "Azionario core": "#3b82f6", "Azionario satellite": "#8b5cf6", "Azionario settoriale": "#f59e0b", "Obbligazionario": "#10b981", "Ritorno assoluto": "#06b6d4" };
 
@@ -1434,6 +1491,7 @@ function renderPortfolio() {
   const O = D.overview;
   if (!O?.weekly) { $("#page-portafoglio").innerHTML = `<div class="empty">Mancano i prezzi settimanali: riavvia la dashboard per ricalcolare i dati.</div>`; return; }
   if (!state.pf.w) state.pf.w = {};
+  if (!state.pf.catw) state.pf.catw = {};
   // tengo solo i fondi che esistono ancora nella lista
   Object.keys(state.pf.w).forEach((k) => { if (!O.assets.some((a) => a.ticker === k)) delete state.pf.w[k]; });
   seg($("#pf-reb-seg"), [["M", "Mensile"], ["T", "Trimestrale"], ["A", "Annuale"], ["N", "Mai"]], state.pf.reb, (k) => { state.pf.reb = k; pfStale(); });
@@ -1452,7 +1510,7 @@ function renderPortfolio() {
   $("#pf-norm").onclick = () => {
     const tot = keys().reduce((a, k) => a + (+state.pf.w[k] || 0), 0);
     if (tot > 0) keys().forEach((k) => { state.pf.w[k] = +((state.pf.w[k] || 0) * 100 / tot).toFixed(1); });
-    pfList(); pfStale();
+    pfDropEmptyCat(); pfList(); pfStale();
   };
   // stessa quota a ogni categoria presente, poi divisa in parti uguali tra i fondi della categoria
   $("#pf-eqcat").onclick = () => {
@@ -1463,21 +1521,21 @@ function renderPortfolio() {
     // l'arrotondamento al decimale va sul primo fondo, così il totale fa esattamente 100%
     const ks = keys(), diff = 100 - ks.reduce((a, k) => a + state.pf.w[k], 0);
     if (ks.length) state.pf.w[ks[0]] = +(state.pf.w[ks[0]] + diff).toFixed(1);
-    pfList(); pfStale();
+    pfDropEmptyCat(); pfList(); pfStale();
   };
   $("#pf-eq").onclick = () => {
     const n = keys().length;
     if (!n) return;
     keys().forEach((k) => { state.pf.w[k] = +(100 / n).toFixed(1); });
-    pfList(); pfStale();
+    pfDropEmptyCat(); pfList(); pfStale();
   };
-  $("#pf-ex").onclick = () => { state.pf.w = pfExample(); pfList(); pfStale(); };
+  $("#pf-ex").onclick = () => { state.pf.w = pfExample(); state.pf.catw = {}; pfList(); pfStale(); };
   $("#pf-zero").onclick = () => { state.pf.w = {}; pfList(); pfStale(); };
   $("#pf-save").onclick = () => {
     const n = $("#pf-name").value.trim();
     if (!n) { $("#pf-name").focus(); return; }
     const all = pfStore.get(PF_SAVED, {});
-    all[n] = { w: state.pf.w, reb: state.pf.reb, proxy: state.pf.proxy, cap: state.pf.cap || 0 };
+    all[n] = { w: state.pf.w, catw: state.pf.catw, reb: state.pf.reb, proxy: state.pf.proxy, cap: state.pf.cap || 0 };
     pfStore.set(PF_SAVED, all);
     state.pf.name = n;
     pfSavedList(); pfSaveCurrent();
@@ -1493,7 +1551,7 @@ function renderPortfolio() {
   $("#pf-saved").onchange = (e) => {
     const p = pfStore.get(PF_SAVED, {})[e.target.value];
     if (!p) return;
-    Object.assign(state.pf, { w: { ...p.w }, reb: p.reb || "A", proxy: p.proxy !== false, cap: p.cap || 0, name: e.target.value });
+    Object.assign(state.pf, { w: { ...p.w }, catw: { ...(p.catw || {}) }, reb: p.reb || "A", proxy: p.proxy !== false, cap: p.cap || 0, name: e.target.value });
     renderPortfolio();
   };
   // ricerca fondi
@@ -1516,10 +1574,18 @@ function renderPortfolio() {
     const r = e.target.closest(".ss-res");
     if (!r || r.classList.contains("in")) return;
     e.preventDefault();
-    const k = r.dataset.t;
-    // il nuovo fondo prende una quota uguale; gli altri restano come sono
-    const n = Object.keys(state.pf.w).length + 1;
-    state.pf.w[k] = +(100 / n).toFixed(1);
+    const k = r.dataset.t, c = pfCatOf(k), tc = (state.pf.catw || {})[c];
+    if (tc > 0) {
+      // la categoria ha una quota: il nuovo fondo entra dentro la quota, alla pari con gli altri fondi della categoria
+      const same = Object.keys(state.pf.w).filter((x) => pfCatOf(x) === c);
+      const s = same.reduce((a, x) => a + (+state.pf.w[x] || 0), 0);
+      state.pf.w[k] = same.length && s > 0 ? s / same.length : 1;
+      pfFitCat(c, tc);
+    } else {
+      // categoria senza quota: il nuovo fondo prende una quota uguale; gli altri restano come sono
+      const n = Object.keys(state.pf.w).length + 1;
+      state.pf.w[k] = +(100 / n).toFixed(1);
+    }
     pfList(); pfStale(); showRes();
   };
   document.addEventListener("mousedown", (e) => { if (!e.target.closest(".ss-search")) box.classList.remove("open"); });
@@ -1601,16 +1667,20 @@ function pfList() {
       const ein = card?.querySelector("input[data-e]");
       if (ein) ein.value = pfEur(state.pf.w[t] / 100 * state.pf.cap);
     } else return;
-    pfBar(); pfStale();
+    pfSyncCat(); pfCatw(); pfBar(); pfStale();
   };
   // a fine digitazione riscrivo l'importo con i separatori delle migliaia
   el.onchange = (e) => { if (e.target.dataset.e) e.target.value = pfEur(pfParseEur(e.target.value)); };
   el.onclick = (e) => {
     const x = e.target.closest(".ss-x");
     if (!x) return;
+    const c = pfCatOf(x.dataset.x), tc = (state.pf.catw || {})[c];
     delete state.pf.w[x.dataset.x];
+    // se la categoria ha altri fondi, si ridividono la sua quota
+    if (tc > 0) pfFitCat(c, tc);
     pfList(); pfStale();
   };
+  pfSyncCat(); pfCatw();
   pfBar();
 }
 

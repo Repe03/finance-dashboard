@@ -118,6 +118,12 @@
       <div class="ss-param"><div class="ss-plabel">Ribilanciamento</div><div class="seg small" id="pf-reb-seg"></div></div>
       <label class="ss-check"><input type="checkbox" id="pf-proxy"> Prima del lancio di un fondo usa il suo ETF benchmark (permette di vedere anche le crisi più vecchie)</label>
       <div class="ss-param"><div class="ss-plabel">Patrimonio da collocare</div><input id="pf-cap" class="ss-in" type="text" inputmode="numeric" placeholder="es. 100.000" style="width:140px;text-align:right"> <span style="color:var(--muted);font-size:12px">€ · con l'importo puoi scrivere gli euro per ogni fondo invece della percentuale</span></div>
+      <div class="ss-catw-box">
+        <div class="ss-plabel">Pesi per categoria</div>
+        <div class="ss-catw-sub">Scrivi la quota di ogni categoria: i fondi di quella categoria si dividono la quota, e i fondi che aggiungi dopo entrano dentro la quota. Puoi impostarle anche prima di scegliere i fondi.</div>
+        <div id="pf-catw" class="ss-catw"></div>
+        <div id="pf-catw-tot" class="ss-catw-tot"></div>
+      </div>
       <div class="ss-param" style="gap:8px;flex-wrap:wrap">
         <button class="ss-btn" id="pf-eq">Pesi uguali</button>
         <button class="ss-btn" id="pf-eqcat" title="Ogni categoria presente prende la stessa quota; dentro la categoria i fondi prendono lo stesso peso">Uguali per categoria</button>
