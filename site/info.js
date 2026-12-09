@@ -192,7 +192,7 @@ const INFO = [
   [/^mesi peggiori usa$/, "Rendimento medio mensile del fondo nel quarto dei mesi in cui gli USA sono andati peggio del resto del mondo."],
   [/^mercato in quei mesi$/, "Rendimento medio mensile dell'azionario globale negli stessi mesi, e di quanto gli USA sono andati peggio in media."],
   [/^beta mercato$/, "Beta verso l'azionario globale nella stessa regressione del beta spread USA."],
-  [/^stile effettivo/, "Analisi di stile di Sharpe (1992): ricostruisce il fondo come il mix di indici (USA value, growth, small cap, ex-USA, emergenti, obbligazioni, monetario) che meglio ne spiega i rendimenti. Mostra cosa c'è davvero dentro, al di là di quanto dichiarato."],
+  [/^stile effettivo/, "Analisi di stile di Sharpe (1992): ricostruisce il fondo come il mix di indici (USA value, growth, small cap, ex-USA, emergenti, obbligazioni, monetario) che meglio ne spiega i rendimenti. Mostra cosa c'è davvero dentro, al di là di quanto dichiarato: non usa le partecipazioni pubblicate dal fondo, ma solo i suoi rendimenti settimanali. Sotto la sezione trovi indici usati, periodo e qualità dell'adattamento (R²)."],
   [/^quota usa$/, "Peso effettivo degli indici azionari USA nel mix che ricostruisce il fondo."],
   [/^quota azionaria$/, "Somma dei pesi delle componenti azionarie nel mix di stile."],
   [/^r² dello stile$/, "Quota delle oscillazioni del fondo spiegata dal mix di indici. Più è alta, più il fondo somiglia a un mix di indici; più è bassa, più la gestione si discosta dagli indici."],
