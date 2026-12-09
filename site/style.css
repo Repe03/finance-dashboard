@@ -145,6 +145,11 @@ table.t td .tk { color: var(--muted); font-size: 11px; margin-left: 6px; font-fa
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-2); margin-top: 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.legend .leg-btn { cursor: pointer; user-select: none; }
+.legend .leg-btn.off { opacity: .4; text-decoration: line-through; }
+.legend i.leg-line { width: 18px; height: 0; border-radius: 0; border-top: 2px solid var(--c); flex: none; }
+.legend i.leg-line.dash { border-top-style: dashed; }
+.legend[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- quadrants */
 .quad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
