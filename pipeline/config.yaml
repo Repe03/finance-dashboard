@@ -68,8 +68,11 @@ fondi:
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
+    # lanciato il 07/02/2023: prima del lancio la dashboard mostra un dato SIMULATO (marcato come tale) con un
+    # fondo della stessa categoria, ABS europei a tasso variabile (correlazione mensile 0,85 nel periodo comune)
     - { ticker: "0P0001QEPD.F", isin: "LU2577889384", name: "MSIF Floating Rate ABS (rendimento assoluto)", categoria: "Obbligazionario",
-        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" },
+        proxy: { isin: "LU1602255561", name: "Vontobel TwentyFour Asset Backed Securities (stessa categoria, altro gestore)" } }
     # classe in dollari: confrontata con i T-bill USA, entrambi in dollari
     - { ticker: "0P0001R3GX", isin: "LU2607190688", name: "MSIF Global Macro (obbligazionario, in USD)", categoria: "Obbligazionario",
         benchmark: { ticker: ["IB01.L", "IB01.MI"], name: "iShares $ Treasury 0-1 anno (in USD)" } }
@@ -89,8 +92,11 @@ fondi:
     - { ticker: "", isin: "LU0331289321", isin_storico: "LU0147401128", name: "BGF World Financials", categoria: "Azionario settoriale",
         benchmark: { ticker: ["XDWF.DE", "XDWF.MI"], name: "Xtrackers MSCI World Financials (indice vero: MSCI ACWI Financials)" } }
     # aggiunto da King il 27/11/2026: tematico megatrend con entrata graduale, lanciato a marzo 2025 (storico corto). Classe R EUR da confermare su ING
+    # proxy (dato SIMULATO prima del lancio, marcato come tale): azionario globale + monetario, con la quota
+    # azionaria stimata sul fondo stesso (beta delle ultime 26 settimane), ricalcolata a ogni aggiornamento
     - { ticker: "", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
-        benchmark: { ticker: ["IUSQ.DE", "SSAC.MI"], name: "iShares MSCI ACWI" } }
+        benchmark: { ticker: ["IUSQ.DE", "SSAC.MI"], name: "iShares MSCI ACWI" },
+        proxy: { mix: { azioni: "IUSQ.DE", monetario: "XEON.MI" }, name: "MSCI ACWI + monetario €STR alla quota azionaria attuale del fondo" } }
     # --- ritorno assoluto: confronto con il monetario in euro
     - { ticker: "0P00019UYD.F", isin: "LU1508158513", name: "BSF Systematic Asia Pacific Equity Absolute Return", categoria: "Ritorno assoluto",
         benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }

@@ -239,6 +239,13 @@ function assetName(t) {
   return (O.assets.find((a) => a.ticker === t) || (O.regime_assets || []).find((a) => a.ticker === t) || { name: t }).name;
 }
 
+// fondi giovani: storico simulato prima del lancio (serie "SIM:<isin>", mai mescolata a quella vera)
+function simOf(t) { return (D.overview.assets || []).find((a) => a.ticker === t)?.sim || null; }
+function simLabel(sim) {
+  if (!sim) return "";
+  return `${esc(sim.nome)}${isNum(sim.quota_azioni) ? ` (${Math.round(sim.quota_azioni * 100)}% azioni)` : ""}`;
+}
+
 function periodStart(dates, period) {
   const last = new Date(dates[dates.length - 1]);
   const d = new Date(last);
@@ -290,15 +297,26 @@ function renderMainChart() {
   if (!a.length) return;
   const BM = benchOf(state.asset);
   const b = sliceSeries(BM.ticker);
-  const start = a[0][0], end = a[a.length - 1][0];
-  const rebase = (s) => s.map(([d, v]) => [d, (v / s[0][1]) * 100]);
+  // parte SIMULATA prima del lancio: linea grigia tratteggiata, separata da quella vera
+  const SIM = simOf(state.asset);
+  const sim = SIM && D.overview.series[SIM.ticker] ? sliceSeries(SIM.ticker).filter(([d]) => d <= SIM.dal) : [];
+  const simName = "Simulato, prima del lancio";
+  const start = sim.length ? sim[0][0] : a[0][0], end = a[a.length - 1][0];
+  const rebase = (s, b0 = s[0][1]) => s.map(([d, v]) => [d, (v / b0) * 100]);
   const two = cmpOn();
   const rb = state.cmp || two;
-  const main = rb ? rebase(a) : a;
+  const base0 = sim.length ? sim[0][1] : a[0][1];
+  const main = rb ? rebase(a, base0) : a;
   const series = [{
     name: assetName(state.asset), type: "line", data: main, showSymbol: false, lineStyle: { width: 2, color: C.s1 }, itemStyle: { color: C.s1 },
     z: 3,
   }];
+  if (sim.length) {
+    series.push({ name: simName, type: "line", data: rb ? rebase(sim, base0) : sim, showSymbol: false, z: 3,
+      lineStyle: { width: 2, type: "dashed", color: C.muted }, itemStyle: { color: C.muted },
+      markLine: { silent: true, symbol: "none", lineStyle: { color: C.muted, type: "dotted" },
+        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo" }, data: [{ xAxis: SIM.dal }] } });
+  }
   if (state.cmp) {
     const bb = rebase(b.filter(([d]) => d >= start));
     series.push({ name: BM.name, type: "line", data: bb, showSymbol: false, lineStyle: { width: 2, color: C.s2 }, itemStyle: { color: C.s2 }, z: 2 });
@@ -310,8 +328,13 @@ function renderMainChart() {
   }
   const ddOf = (s) => { let pk = -Infinity; return s.map(([d, v]) => { pk = Math.max(pk, v); return [d, (v / pk - 1) * 100]; }); };
   const many = two || state.cmp;
-  series.push({ name: many ? `Drawdown ${assetName(state.asset)}` : "Drawdown", type: "line", xAxisIndex: 1, yAxisIndex: 1, data: ddOf(a), showSymbol: false,
+  // drawdown calcolato sulla serie unita (simulata + vera), disegnato in due tratti distinti
+  const ddAll = ddOf(sim.length ? [...sim.slice(0, -1), ...a] : a);
+  const ddSim = sim.length ? ddAll.slice(0, sim.length) : [], ddReal = sim.length ? ddAll.slice(sim.length - 1) : ddAll;
+  series.push({ name: many ? `Drawdown ${assetName(state.asset)}` : "Drawdown", type: "line", xAxisIndex: 1, yAxisIndex: 1, data: ddReal, showSymbol: false,
     lineStyle: { width: 1.2, color: many ? C.s1 : C.neg }, areaStyle: { color: many ? "rgba(57,135,229,.15)" : "rgba(230,103,103,.18)" }, itemStyle: { color: many ? C.s1 : C.neg } });
+  if (ddSim.length) series.push({ name: "Drawdown simulato", type: "line", xAxisIndex: 1, yAxisIndex: 1, data: ddSim, showSymbol: false,
+    lineStyle: { width: 1.2, type: "dashed", color: C.muted }, areaStyle: { color: "rgba(127,139,163,.12)" }, itemStyle: { color: C.muted } });
   if (state.cmp) {
     const bd = b.filter(([d]) => d >= start);
     if (bd.length) series.push({ name: `Drawdown ${BM.name}`, type: "line", xAxisIndex: 1, yAxisIndex: 1, data: ddOf(bd), showSymbol: false,
@@ -325,16 +348,17 @@ function renderMainChart() {
     : state.cmp
     ? `${assetName(state.asset)} e ${BM.name}, ribasati a 100 all'inizio del periodo. Sotto: drawdown dal massimo del periodo di entrambi.`
     : `Prezzo di ${assetName(state.asset)} (dividendi reinvestiti dove disponibili). Sotto: drawdown dal massimo del periodo.`;
+  if (sim.length) $("#ov-chart-sub").textContent += ` Il tratto grigio tratteggiato prima del ${SIM.dal} è SIMULATO (il fondo non esisteva): ricostruito con ${SIM.nome}${isNum(SIM.quota_azioni) ? ` (${Math.round(SIM.quota_azioni * 100)}% azioni)` : ""}.`;
 
   chart("ov-chart").setOption({
     animation: false,
     grid: [{ left: 60, right: 18, top: 30, height: "58%" }, { left: 60, right: 18, top: "76%", bottom: 30 }],
-    legend: rb ? { top: 0, right: 10, textStyle: { color: C.text2 }, data: [assetName(state.asset), ...(state.cmp ? [BM.name] : []), ...(two ? [assetName(state.cmpFund)] : [])] } : { show: false },
+    legend: rb ? { top: 0, right: 10, textStyle: { color: C.text2 }, data: [assetName(state.asset), ...(sim.length ? [simName] : []), ...(state.cmp ? [BM.name] : []), ...(two ? [assetName(state.cmpFund)] : [])] } : { show: false },
     tooltip: { ...tooltipBase, trigger: "axis", axisPointer: { type: "cross", label: { backgroundColor: "#1f2b45" } },
       formatter: (ps) => {
         const d = ps[0].axisValue;
         return `<b>${d}</b><br>` + ps.map((p) =>
-          `${p.marker}${p.seriesName}: <b>${p.seriesName.startsWith("Drawdown") ? p.value[1].toFixed(1) + "%" : num(p.value[1], 2)}</b>`).join("<br>");
+          `${p.marker}${p.seriesName}: <b>${p.seriesName.startsWith("Drawdown") ? p.value[1].toFixed(1) + "%" : num(p.value[1], 2)}</b>${/simulato|Simulato/.test(p.seriesName) ? " <i>(simulato)</i>" : ""}`).join("<br>");
       } },
     axisPointer: { link: [{ xAxisIndex: "all" }] },
     xAxis: [{ ...baseAxis, type: "time", gridIndex: 0, axisLabel: { show: false }, splitLine: { show: false } },
@@ -456,19 +480,26 @@ function renderStats() {
   const A = O.assets.find((a) => a.ticker === t) || {};
   const BM = benchOf(t);
   const W = state.statsWin, wl = W.replace("A", " anni").replace("1 anni", "1 anno");
-  const S = O.stats[W]?.[t];
+  // finestre che il dato vero non copre: statistiche "in parte simulate", sempre dichiarate come tali
+  const SIM = simOf(t);
+  const Sreal = O.stats[W]?.[t], Ssim = Sreal ? null : O.stats_sim?.[W]?.[t];
+  const S = Sreal || Ssim;
   const miss = (O.missing || []).map((m) => `${m.name} (${m.isin})`).join(", ");
   $("#stats-sub").innerHTML = `${esc(A.name || t)}${A.isin ? ` · ${esc(A.isin)}` : ""}${A.categoria ? ` · ${esc(A.categoria)}` : ""} · benchmark <b>${esc(BM.name)}</b>${A.fonte ? ` · dati ${esc(A.fonte)}` : ""}${miss ? `<br><span style="color:var(--muted)">Senza dati: ${esc(miss)}.</span>` : ""}`;
 
   // 1) rendimento annuo per periodo, fondo contro benchmark
   const rows = ["1A", "3A", "5A", "10A"].map((w) => {
-    const x = O.stats[w]?.[t];
-    const ex = x && isNum(x.cagr) && isNum(x.cagr_bench) ? x.cagr - x.cagr_bench : null;
-    return `<tr class="${w === W ? "sel" : ""}"><td>${w.replace("A", " anni").replace("1 anni", "1 anno")}</td>
+    const xs = O.stats[w]?.[t] ? null : O.stats_sim?.[w]?.[t];
+    const x = O.stats[w]?.[t] || xs;
+    // sul dato simulato l'extra rendimento misurerebbe il proxy, non il gestore: non lo mostro
+    const ex = !xs && x && isNum(x.cagr) && isNum(x.cagr_bench) ? x.cagr - x.cagr_bench : null;
+    return `<tr class="${w === W ? "sel" : ""}${xs ? " sim" : ""}"><td>${w.replace("A", " anni").replace("1 anni", "1 anno")}${xs ? ` <span class="sim-tag" title="${num(xs.anni_sim, 1)} anni su ${w.replace("A", "")} prima del lancio, ricostruiti con ${esc(SIM?.nome || "")}">simulato ${num(xs.anni_sim, 1)} a</span>` : ""}</td>
       <td class="n ${cls(x?.cagr)}">${x ? pct(x.cagr) : "—"}</td><td class="n ${cls(x?.cagr_bench)}">${x ? pct(x.cagr_bench) : "—"}</td>
       <td class="n">${isNum(ex) ? `<span class="cell-heat" style="background:${heat(ex, 0.06)}">${pct(ex)}</span>` : "—"}</td></tr>`;
   }).join("");
-  const retTable = `<table class="t" style="min-width:0"><thead><tr><th>Periodo</th><th>Fondo</th><th>Benchmark</th><th>Extra</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const retTable = `<table class="t" style="min-width:0"><thead><tr><th>Periodo</th><th>Fondo</th><th>Benchmark</th><th>Extra</th></tr></thead><tbody>${rows}</tbody></table>` +
+    (SIM ? `<div class="note">Il fondo esiste dal ${esc(SIM.dal)}. Le righe <span class="sim-tag">simulato</span> usano prima di quella data ${simLabel(SIM)}: non sono rendimenti reali del fondo.</div>` : "");
+  const simBox = Ssim ? `<div class="sim-note"><b>Dato in parte SIMULATO.</b> Di questi ${wl}, i primi <b>${num(Ssim.anni_sim, 1)} anni</b> sono prima del lancio del fondo (${esc(SIM?.dal || "")}) e sono ricostruiti con ${simLabel(SIM)}. Gli ultimi ${num(+W.replace("A", "") - Ssim.anni_sim, 1)} anni sono il fondo vero. Usalo come stima del comportamento, non come risultato del fondo.</div>` : "";
 
   if (!S) {
     $("#fund-card").innerHTML = `<div class="grid g2"><div>${retTable}</div><div class="empty">Storico insufficiente per la finestra di ${wl}: scegli un periodo più corto.</div></div>`;
@@ -481,7 +512,7 @@ function renderStats() {
   // benchmark monetario (ritorno assoluto, macro): cattura e beta contro il monetario non hanno senso,
   // si misurano contro l'azionario globale
   const MK = O.mercato || {};
-  const M = O.stats_mkt?.[W]?.[t];
+  const M = Ssim ? O.stats_mkt_sim?.[W]?.[t] : O.stats_mkt?.[W]?.[t];
   const cash = isCash(BM.ticker);
   const mktGroup = M && MK.ticker !== BM.ticker ? group(`Rispetto all'azionario globale (${esc(MK.name)})${cash ? "" : " · decorrelazione"}`,
       tile("Correlazione", num(M.corr), "con l'azionario globale, settimanale; più vicina a 0 = meno legato") +
@@ -490,13 +521,13 @@ function renderStats() {
       tile("Cattura dei rialzi", num(M.up_capture), "quota del rialzo dell'azionario presa nei mesi positivi") +
       tile("Beta nei ribassi", num(M.beta_down), "sensibilità quando l'azionario scende")) : "";
 
-  $("#fund-card").innerHTML = (cmpOn() ? compareBlock(W, wl) : "") + `
+  $("#fund-card").innerHTML = (cmpOn() ? compareBlock(W, wl) : "") + simBox + `
     <div class="grid g2" style="align-items:start">
       <div><div class="kicker" style="font-size:11px">Rendimento annuo</div><div class="tbl-wrap" style="margin-top:8px">${retTable}</div></div>
-      <div><div class="kicker" style="font-size:11px">In sintesi (${wl})</div>
-        <div class="sub" style="margin-top:8px;line-height:1.6">${fundSummary(S, ex, BM.name, cash ? M : null, MK.name)}</div></div>
+      <div><div class="kicker" style="font-size:11px">In sintesi (${wl}${Ssim ? ", in parte simulato" : ""})</div>
+        <div class="sub" style="margin-top:8px;line-height:1.6">${fundSummary(Ssim ? { ...S, info_ratio: null } : S, Ssim ? null : ex, BM.name, cash ? M : null, MK.name)}</div></div>
     </div>
-    ${group(`Rischio · ${wl}`,
+    ${group(`Rischio · ${wl}${Ssim ? " · in parte simulato" : ""}`,
       tile("Volatilità", pct(S.vol, 1, false), "oscillazione annua dei rendimenti") +
       tile("Perdita massima", `<span class="neg">${pct(S.max_dd)}</span>`, `${esc(S.max_dd_peak || "")} → ${esc(S.max_dd_trough || "")}`) +
       tile("Recupero", S.recovery_days == null ? "in corso" : `${S.recovery_days} gg`, "giorni di borsa dal minimo al nuovo massimo") +
@@ -509,7 +540,7 @@ function renderStats() {
       tile("Beta nei rialzi", num(S.beta_up), "sensibilità quando il benchmark sale") +
       tile("Beta", num(S.beta), `correlazione ${num(S.corr)}`))}
     ${cash ? "" : mktGroup}
-    ${group(`Efficienza · ${wl}`,
+    ${Ssim ? `<div class="note" style="margin-top:16px">Efficienza (extra rendimento, alpha, information ratio, Sharpe) non calcolata su ${wl}: con una parte simulata misurerebbe il proxy, non la gestione del fondo. È disponibile sulle finestre coperte dal dato vero.</div>` : group(`Efficienza · ${wl}`,
       tile("Extra rendimento", pct(ex), "annuo, rispetto al benchmark", cls(ex)) +
       tile("Information ratio", num(S.info_ratio), "extra rendimento / scostamento dal benchmark", cls(S.info_ratio)) +
       tile("Tracking error", pct(S.tracking_error, 1, false), "quanto si discosta dal benchmark") +
@@ -1733,23 +1764,28 @@ function pfBar() {
 }
 
 /* --- calcoli */
-// serie di prezzo di un fondo; con proxy=true, prima del lancio si allunga con i rendimenti del benchmark
+// serie di prezzo di un fondo; con proxy=true, prima del lancio si allunga con lo storico simulato del fondo
+// (se c'è, vedi simOf) e poi con i rendimenti del benchmark
 function pfSeries(t, proxy) {
   const W = D.overview.weekly;
   const s = (W.p[t] || []).slice();
   let f = s.findIndex(isNum);
   const real = f;
+  let simFrom = null;
   if (proxy && f > 0) {
-    const bt = benchOf(t).ticker, b = W.p[bt];
-    if (b && bt !== t) {
+    const ext = (b) => {
       for (let k = f - 1; k >= 0; k--) {
         if (isNum(b[k]) && isNum(b[k + 1]) && b[k + 1] > 0) { s[k] = s[k + 1] * b[k] / b[k + 1]; f = k; } else break;
       }
-    }
+    };
+    const SIM = simOf(t), sp = SIM && W.p[SIM.ticker];
+    if (sp) { ext(sp); if (f < real) simFrom = f; }
+    const bt = benchOf(t).ticker, b = W.p[bt];
+    if (b && bt !== t) ext(b);
   }
   // riempio i buchi interni con l'ultimo prezzo noto
   for (let k = f + 1; k < s.length; k++) if (!isNum(s[k]) && isNum(s[k - 1])) s[k] = s[k - 1];
-  return { s, start: f, real };
+  return { s, start: f, real, simFrom };
 }
 
 function pfRebal(d0, d1, reb) {
@@ -1970,9 +2006,11 @@ function pfUpdate() {
   body.style.display = "";
   const i1 = dates.length - 1;
   const i0 = pfPeriodStart(P);
-  const late = P.A.filter((a, k) => P.fs[k].real > P.start);
+  const late = P.A.filter((a, k) => P.fs[k].real > P.start && P.fs[k].simFrom == null);
+  const lateSim = P.A.filter((a, k) => P.fs[k].real > P.start && P.fs[k].simFrom != null);
   $("#pf-sub").innerHTML = `${P.A.length} fondi · dati comuni dal <b>${dates[P.start]}</b>` +
     (late.length ? ` · prima del lancio, al posto di ${late.map((a) => esc(a.name)).join(", ")} c'è il suo benchmark (fino al ${dates[P.realAll]})` : "") +
+    (lateSim.length ? ` · <span class="warn">dato simulato</span> prima del lancio di ${lateSim.map((a) => `${esc(a.name)} (fino al ${esc(simOf(a.ticker).dal)}, con ${simLabel(simOf(a.ticker))})`).join(", ")}` : "") +
     (state.pf.proxy ? "" : " · senza allungamento: il periodo parte dal fondo più giovane");
   $("#pf-period-sub").textContent = i0 > P.start || state.pf.period === "MAX" ? `${dates[i0]} → ${dates[i1]}` : `storico più corto del periodo: dal ${dates[i0]}`;
 
@@ -2025,7 +2063,7 @@ function pfChart(P, i0, i1) {
   ];
   if (state.pf.proxy && P.realAll > i0) {
     series[0].markArea = { silent: true, itemStyle: { color: "rgba(250,178,25,.07)" }, label: { color: C.muted, fontSize: 11, position: "insideTop" },
-      data: [[{ name: "in parte stimato con i benchmark", xAxis: dates[i0] }, { xAxis: dates[P.realAll] }]] };
+      data: [[{ name: "in parte stimato (benchmark o dato simulato)", xAxis: dates[i0] }, { xAxis: dates[P.realAll] }]] };
   }
   $("#pf-chart-sub").textContent = "Base 100 all'inizio del periodo." + (state.pf.showB || state.pf.showM ? " Le linee di confronto partono dal livello del portafoglio quando i loro dati iniziano." : "");
   chart("pf-chart").setOption({
