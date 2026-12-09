@@ -115,7 +115,9 @@ fondi:
   # Tipo di classe di ogni fondo, per ISIN (verificato il 09/12/2026 sul Financial Times, campo "Income treatment",
   # e sul nome ufficiale della classe; per le classi a distribuzione anche sui documenti della casa).
   # tipo: "Acc" = accumulazione (i proventi restano nel fondo), "Dis" = distribuzione (paga una cedola).
-  # cedola: frequenza della cedola, solo per "Dis". nota: avviso mostrato accanto nella dashboard.
+  # cedola: frequenza della cedola, solo per "Dis" (es. "trimestrale"). nota: avviso mostrato accanto nella dashboard,
+  # per esempio che il valore quota del FT non include le cedole e quindi i rendimenti sono sottostimati.
+  # Le classi non presenti qui non mostrano il dato: aggiungere una riga per ogni fondo nuovo.
   classi:
     "LU1883833789": { tipo: "Acc" }   # Amundi Global Equity F EUR (C)
     "LU1278928491": { tipo: "Acc" }   # BSF Systematic World Equity E2 EUR
@@ -127,8 +129,11 @@ fondi:
     "LU1882448407": { tipo: "Acc" }   # Amundi EMEA F EUR (C)
     "LU1206943596": { tipo: "Acc" }   # Fidelity FAST Emerging Markets A-ACC-EUR
     "LU1882452938": { tipo: "Acc" }   # Amundi Emerging Markets Bond F EUR (C)
-    "LU1882458380": { tipo: "Dis", cedola: "trimestrale",   # Amundi EM Corporate HY F EUR QTD (D)
-        nota: "Il valore quota del Financial Times non include le cedole pagate (obiettivo Amundi 2025: 5,75% annuo): rendimenti e perdite della dashboard sono quindi sottostimati rispetto al rendimento totale." }
+    "LU0772944731": { tipo: "Acc" }   # Nordea 1 European Financial Debt E EUR
+    "LU0733674179": { tipo: "Acc" }   # Nordea 1 European Cross Credit E EUR
+    "LU0229519805": { tipo: "Acc" }   # Nordea 1 Global Stable Equity E EUR (PR 17, in analisi)
+    "LU1694214047": { tipo: "Acc" }   # Nordea 1 Low Duration European Covered Bond E EUR (PR 17, in analisi)
+    "LU1915690918": { tipo: "Acc" }   # Nordea 1 Active Rates Opportunities E EUR (PR 17, in analisi)
     "LU1786037017": { tipo: "Acc" }   # BSF EM Short Duration Bond E2 EUR
     "LU1731833569": { tipo: "Acc" }   # Fidelity Global Short Duration Income E-Acc-EUR (hedged)
     "LU0766124712": { tipo: "Acc" }   # Fidelity Global Short Duration Income A-Acc-EUR
