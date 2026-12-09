@@ -440,6 +440,55 @@ def cboe_chain(symbol: str = "_SPX") -> dict | None:
         return None
 
 
+_MESI = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
+
+
+def parse_occ_series(text: str, products: tuple[str, ...] = ("SPX", "SPXW")) -> pd.DataFrame:
+    """Legge il file "Series Search" dell'OCC (testo separato da tabulazioni, una riga per scadenza e strike):
+    ProductSymbol, anno, mese, giorno, strike intero, strike decimali (millesimi), C/P, OI call, OI put, limite.
+    Restituisce expiry, strike, product, call_oi, put_oi (sommati se lo stesso contratto compare due volte)."""
+    rows = []
+    for line in text.splitlines():
+        f = [x.strip() for x in (line.split("\t") if "\t" in line else line.split())]
+        f = [x for x in f if x != ""]
+        if len(f) < 8 or f[0].upper() not in products:
+            continue
+        try:
+            y, mo, d = int(f[1]), f[2].upper(), int(f[3])
+            mo = int(mo) if mo.isdigit() else _MESI[mo[:3]]
+            if y < 100:
+                y += 2000
+            strike = int(f[4]) + int(f[5]) / 1000 if f[5].isdigit() else float(f[4])
+            nums = [x.replace(",", "") for x in f[6:]]
+            nums = [float(x) for x in nums if x.replace(".", "", 1).isdigit()]
+            if len(nums) < 2:
+                continue
+            rows.append({"expiry": pd.Timestamp(y, mo, d), "strike": strike, "product": f[0].upper(),
+                         "call_oi": nums[0], "put_oi": nums[1]})
+        except (ValueError, KeyError):
+            continue
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return df
+    return df.groupby(["expiry", "strike"], as_index=False)[["call_oi", "put_oi"]].sum()
+
+
+def occ_open_interest(symbol: str = "SPX") -> pd.DataFrame | None:
+    """Open interest ufficiale per contratto dall'OCC (cassa di compensazione USA), aggiornato una volta al
+    giorno. L'OCC prevede lo scarico automatico di questo report ("batch processing")."""
+    label = "OCC open interest"
+    try:
+        r = _get(f"https://marketdata.theocc.com/series-search?symbolType=U&symbol={symbol}", timeout=90)
+        df = parse_occ_series(r.text)
+        if df.empty or df.call_oi.sum() + df.put_oi.sum() <= 0:
+            raise ValueError("file OCC vuoto o in formato inatteso: " + r.text[:200].replace("\n", " | "))
+        _ok(label)
+        return df
+    except Exception as e:  # noqa: BLE001
+        _fail(label, e)
+        return None
+
+
 def yahoo_spx_chain(max_days: int = 90, max_expiries: int = 25, underlying: str = "^SPX") -> dict | None:
     """Catena opzioni SPX da Yahoo Finance, convertita nello stesso formato CBOE.
 
