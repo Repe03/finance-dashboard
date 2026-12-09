@@ -48,6 +48,10 @@ fondi:
     # aggiunto da King il 27/11/2026: dividendi globali, tilt value e meno USA
     - { ticker: "", isin: "LU0261951957", name: "Fidelity Global Dividend Plus", categoria: "Azionario satellite",
         benchmark: { ticker: ["VGWD.DE", "VHYL.MI"], name: "Vanguard FTSE All-World High Dividend Yield" } }
+    # aggiunto da King il 09/12/2026 (in analisi): azionario globale difensivo quantitativo, classe E EUR ad accumulazione.
+    # Indice ufficiale MSCI World (già confrontato come "mercato"); come benchmark lo stile minima volatilità
+    - { ticker: "", isin: "LU0229519805", name: "Nordea 1 Global Stable Equity", categoria: "Azionario satellite",
+        benchmark: { ticker: ["MVOL.MI", "IQQ0.DE"], name: "iShares Edge MSCI World Minimum Volatility (indice ufficiale: MSCI World)" } }
     - { ticker: "0P00000SHL.F", isin: "LU1882448407", name: "Amundi Emerging Europe, Middle East & Africa", categoria: "Azionario satellite",
         benchmark: { ticker: "EIMI.MI", name: "iShares Core MSCI EM IMI (manca un ETF EMEA)" } }
     - { ticker: "0P00015LRD.F", isin: "LU1206943596", name: "Fidelity Fast Emerging Markets", categoria: "Azionario satellite",
