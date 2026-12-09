@@ -354,7 +354,7 @@ function renderMainChart() {
     series.push({ name: simName, type: "line", data: rb ? rebase(sim, base0) : sim, showSymbol: false, z: 3,
       lineStyle: { width: 2, type: "dashed", color: C.muted }, itemStyle: { color: C.muted },
       markLine: { silent: true, symbol: "none", lineStyle: { color: C.muted, type: "dotted" },
-        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo" }, data: [{ xAxis: dal }] } });
+        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo", position: "end", distance: 4 }, data: [{ xAxis: dal }] } });
   }
   if (state.cmp) {
     const bb = rebase(b.filter(([d]) => d >= start));
@@ -391,10 +391,28 @@ function renderMainChart() {
     ? ` Il tratto grigio tratteggiato prima del ${dal} NON è il fondo (non esisteva): è il suo benchmark ${BM.name}.`
     : ` Il tratto grigio tratteggiato prima del ${dal} è SIMULATO (il fondo non esisteva): ricostruito con ${SIM.nome}${isNum(SIM.quota_azioni) ? ` (${Math.round(SIM.quota_azioni * 100)}% azioni)` : ""}.`;
 
+  // legenda in HTML sopra il grafico (come nelle crisi): con i nomi lunghi va a capo da sola invece di coprire le linee.
+  // Un clic su una voce nasconde o rimostra la linea, come faceva la legenda del grafico.
+  // [nome, colore, tratteggio, drawdown che si nasconde insieme alla linea]
+  const leg = rb || sim.length ? [[assetName(state.asset), C.s1, false, many ? `Drawdown ${assetName(state.asset)}` : "Drawdown"],
+    ...(sim.length ? [[simName, C.muted, true, "Drawdown simulato"]] : []),
+    ...(state.cmp ? [[BM.name, C.s2, false, `Drawdown ${BM.name}`]] : []), ...(two ? [[assetName(state.cmpFund), C.s3, false, `Drawdown ${assetName(state.cmpFund)}`]] : [])] : [];
+  const legEl = $("#ov-legend");
+  legEl.innerHTML = leg.map(([n, c, dash, dd]) => `<span class="leg-btn" data-n="${esc(n)}" data-dd="${esc(dd)}" title="Clic per nascondere o mostrare"><i class="leg-line${dash ? " dash" : ""}" style="--c:${c}"></i>${esc(n)}</span>`).join("");
+  legEl.hidden = !leg.length;
+  legEl.onclick = (e) => {
+    const it = e.target.closest(".leg-btn");
+    if (!it) return;
+    it.classList.toggle("off");
+    const ch = chart("ov-chart");
+    ch.dispatchAction({ type: "legendToggleSelect", name: it.dataset.n });
+    if (series.some((x) => x.name === it.dataset.dd)) ch.dispatchAction({ type: "legendToggleSelect", name: it.dataset.dd });
+  };
+
   chart("ov-chart").setOption({
     animation: false,
-    grid: [{ left: 60, right: 18, top: 30, height: "58%" }, { left: 60, right: 18, top: "76%", bottom: 30 }],
-    legend: rb ? { top: 0, right: 10, textStyle: { color: C.text2 }, data: [assetName(state.asset), ...(sim.length ? [simName] : []), ...(state.cmp ? [BM.name] : []), ...(two ? [assetName(state.cmpFund)] : [])] } : { show: false },
+    grid: [{ left: 60, right: 18, top: 22, height: "60%" }, { left: 60, right: 18, top: "76%", bottom: 30 }],
+    legend: { show: false, data: series.map((x) => x.name) },
     tooltip: { ...tooltipBase, trigger: "axis", axisPointer: { type: "cross", label: { backgroundColor: "#1f2b45" } },
       formatter: (ps) => {
         const d = ps[0].axisValue;
