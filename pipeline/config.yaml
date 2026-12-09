@@ -55,8 +55,13 @@ fondi:
     # --- obbligazionario
     - { ticker: "0P00000KYK.F", isin: "LU1882452938", name: "Amundi Emerging Markets Bond", categoria: "Obbligazionario",
         benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond" } }
-    - { ticker: "0P0000X3C5.F", isin: "LU1882458380", name: "Amundi EM Corporate High Yield Bond", categoria: "Obbligazionario",
-        benchmark: { ticker: "EMCR.L", name: "iShares J.P. Morgan $ EM Corp Bond", valuta: "USD" } }
+    # 09/12/2026: King ha tolto Amundi EM Corporate High Yield (LU1882458380) e aggiunto due fondi Nordea, classe E EUR ad accumulazione
+    # obbligazioni di banche e assicurazioni europee (subordinate, Tier 2 e AT1/CoCo): benchmark approssimato, l'ETF è solo investment grade
+    - { ticker: "", isin: "LU0772944731", name: "Nordea 1 European Financial Debt", categoria: "Obbligazionario",
+        benchmark: { ticker: ["IS3B.DE", "IS3B.F"], name: "iShares € Corp Bond Financials (indice vero: debito subordinato finanziario europeo)" } }
+    # credito societario europeo "crossover" (tra BBB e B, esclusi i finanziari): confronto con l'high yield in euro
+    - { ticker: "", isin: "LU0733674179", name: "Nordea 1 European Cross Credit", categoria: "Obbligazionario",
+        benchmark: { ticker: ["IHYG.MI", "IHYG.L"], name: "iShares € High Yield Corp Bond" } }
     - { ticker: "0P0001CXEC.F", isin: "LU1786037017", name: "BSF Emerging Markets Short Duration Bond", categoria: "Obbligazionario",
         benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond (durata più lunga)" } }
     - { ticker: "0P0001CDMQ.F", isin: "LU1731833569", name: "Fidelity Global Short Duration Income (coperto EUR)", categoria: "Obbligazionario",

@@ -1516,6 +1516,10 @@ state.pf.proxy = pfMode(state.pf.proxy);
 
 function pfAssets() { return D.overview.assets; }
 
+// simbolo del fondo tolto -> ISIN del fondo che ne prende il posto
+// (09/12/2026: Amundi EM Corporate High Yield -> Nordea 1 European Financial Debt)
+const PF_SOSTITUITI = { "0P0000X3C5.F": "LU0772944731" };
+
 function pfExample() {
   const share = { "Azionario core": 0.40, "Azionario satellite": 0.20, "Obbligazionario": 0.30, "Ritorno assoluto": 0.10 };
   const A = pfAssets(), w = {};
@@ -1593,6 +1597,12 @@ function renderPortfolio() {
   if (!O?.weekly) { $("#page-portafoglio").innerHTML = `<div class="empty">Mancano i prezzi settimanali: riavvia la dashboard per ricalcolare i dati.</div>`; return; }
   if (!state.pf.w) state.pf.w = {};
   if (!state.pf.catw) state.pf.catw = {};
+  // fondi sostituiti da King: il peso del fondo tolto passa al fondo che lo sostituisce (anche nei portafogli salvati)
+  Object.entries(PF_SOSTITUITI).forEach(([vecchio, isin]) => {
+    if (!(vecchio in state.pf.w) || O.assets.some((a) => a.ticker === vecchio)) return;
+    const nuovo = O.assets.find((a) => a.isin === isin)?.ticker;
+    if (nuovo) state.pf.w[nuovo] = +(((+state.pf.w[nuovo] || 0) + (+state.pf.w[vecchio] || 0)).toFixed(2));
+  });
   // tengo solo i fondi che esistono ancora nella lista
   Object.keys(state.pf.w).forEach((k) => { if (!O.assets.some((a) => a.ticker === k)) delete state.pf.w[k]; });
   // ribilanciamento: a calendario oppure a soglia (B = quando un fondo si stacca dal peso iniziale oltre la soglia)
