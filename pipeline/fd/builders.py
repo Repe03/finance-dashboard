@@ -56,6 +56,10 @@ def update_meta(data_dir: Path, **stamps) -> None:
     meta["generated_at"] = now_iso()
     meta["demo"] = False
     src = meta.get("sources", {})
+    if stamps.get("options_updated_at"):
+        # le fonti opzioni dipendono dal giro: tolgo quelle vecchie (es. un errore SPY di un giro precedente
+        # che resterebbe in elenco anche quando SPY non viene più interpellato)
+        src = {k: v for k, v in src.items() if not k.startswith(("CBOE catena opzioni", "Yahoo opzioni", "OCC open interest"))}
     src.update(S.STATUS)
     meta["sources"] = src
     write_json(p, meta)

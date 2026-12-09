@@ -77,8 +77,12 @@ def view(df: pd.DataFrame, spot: float, now: datetime, label: str) -> dict | Non
     ks = sorted(near.strike.unique())
     prof_c = by_k.get("C", pd.Series(dtype=float)).reindex(ks).fillna(0)
     prof_p = by_k.get("P", pd.Series(dtype=float)).reindex(ks).fillna(0)
-    call_wall = float(prof_c.idxmax()) if len(prof_c) and prof_c.max() > 0 else None
-    put_wall = float(prof_p.idxmin()) if len(prof_p) and prof_p.min() < 0 else None
+    # resistenza = strike con più gamma call SOPRA il prezzo, supporto = più gamma put SOTTO il prezzo:
+    # gli strike tondi (es. 7.000) hanno spesso il massimo sia di call sia di put e altrimenti
+    # resistenza e supporto cadrebbero sullo stesso livello, magari dalla parte sbagliata del prezzo
+    pc_up, pp_dn = prof_c[prof_c.index >= spot], prof_p[prof_p.index <= spot]
+    call_wall = float(pc_up.idxmax()) if len(pc_up) and pc_up.max() > 0 else None
+    put_wall = float(pp_dn.idxmin()) if len(pp_dn) and pp_dn.min() < 0 else None
     # ripiego: se l'open interest delle put manca (Yahoo), supporto stimato dai volumi del giorno
     # (stessa formula della GEX con il volume al posto dell'open interest)
     put_wall_src = "oi" if put_wall else None
@@ -188,13 +192,13 @@ def build(j: dict, symbol: str = "SPX") -> dict:
     for e in exps[:8]:
         sub = df[df.expiry == e].copy()
         sub["gex"] = _gex(sub, spot)
-        c = sub[sub.type == "C"].groupby("strike").gex.sum()
-        p = sub[sub.type == "P"].groupby("strike").gex.sum()
+        c = sub[(sub.type == "C") & (sub.strike >= spot)].groupby("strike").gex.sum()
+        p = sub[(sub.type == "P") & (sub.strike <= spot)].groupby("strike").gex.sum()
         by_exp.append({"expiry": pd.Timestamp(e).strftime("%Y-%m-%d"), "dte": int((pd.Timestamp(e) - today).days),
                        "net_gex": r(sub.gex.sum(), 0), "call_wall": float(c.idxmax()) if len(c) else None,
                        "put_wall": float(p.idxmin()) if len(p) else None, "oi": r(sub.oi.sum(), 0)})
     return {
-        "symbol": symbol, "spot": r(spot, 2), "asof": now.strftime("%Y-%m-%dT%H:%M:%S"),
+        "symbol": symbol, "spot": r(spot, 2), "asof": now.strftime("%Y-%m-%dT%H:%M:%SZ"),  # UTC: il sito lo mostra in ora italiana
         "views": views, "summary": summary, "by_expiry": by_exp,
         "method": ("GEX stimata da open interest e gamma CBOE (dati ritardati ~15 minuti), con l'ipotesi standard che "
                    "i market maker siano lunghi call e corti put. Scadenze fino a 90 giorni. Valori in $ per 1% di "
