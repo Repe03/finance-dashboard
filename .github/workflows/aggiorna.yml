@@ -1,6 +1,9 @@
 # Aggiorna i dati e pubblica la dashboard (cifrata con password) su GitHub Pages.
 # Orari in UTC (Italia = UTC+1 d'inverno): ogni 30 minuti dalle 8 alle 22 italiane nei giorni feriali,
 # più un giro il sabato mattina per i NAV del venerdì.
+# GitHub fa partire solo una piccola parte dei giri programmati (a volte 1 al giorno, con ore di ritardo):
+# per questo ogni giro, finito il lavoro, aspetta l'orario successivo e fa partire da solo il giro dopo
+# (job "prossimo"). Gli orari "schedule" restano come riserva per far ripartire la catena se si interrompe.
 name: Aggiorna dashboard
 
 on:
@@ -13,6 +16,10 @@ on:
         description: "Ricalcola tutto (fondi, macro, mercati)"
         type: boolean
         default: false
+      attesa:
+        description: "Solo attesa notturna (non aggiorna, fa partire il giro dopo)"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -20,13 +27,14 @@ permissions:
   contents: write
   pages: write
   id-token: write
-
-concurrency:
-  group: aggiorna
-  cancel-in-progress: false
+  actions: write
 
 jobs:
   aggiorna:
+    if: ${{ !inputs.attesa }}
+    concurrency:
+      group: aggiorna
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:
@@ -84,7 +92,7 @@ jobs:
       # GitHub spegne gli orari automatici dopo 60 giorni senza modifiche all'archivio:
       # una volta al mese lascio una traccia per tenerli accesi.
       - name: Mantieni attivi gli aggiornamenti
-        if: github.event_name == 'schedule'
+        if: github.event_name != 'push'
         run: |
           last=$(git log -1 --format=%ct)
           if [ $(( $(date +%s) - last )) -gt $(( 40*86400 )) ]; then
@@ -93,3 +101,38 @@ jobs:
             git commit --allow-empty -m "Promemoria mensile: aggiornamenti automatici attivi"
             git push
           fi
+
+  # Aspetta il prossimo orario e fa partire il giro successivo. Una sola attesa alla volta:
+  # se ne parte una nuova, quella vecchia viene annullata (così la catena non si sdoppia).
+  prossimo:
+    needs: aggiorna
+    if: ${{ always() }}
+    concurrency:
+      group: catena
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Attendi il prossimo orario e fai partire il giro
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r secs attesa < <(python3 - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          now = datetime.now(timezone.utc)
+          def slots(day):
+              d = day.replace(hour=0, minute=0, second=0, microsecond=0)
+              if d.weekday() < 5:
+                  return [d + timedelta(hours=h, minutes=m) for h in range(7, 22) for m in (5, 35)]
+              if d.weekday() == 5:
+                  return [d + timedelta(hours=7, minutes=15)]
+              return []
+          nxt = min(t for i in range(4) for t in slots(now + timedelta(days=i)) if t > now + timedelta(minutes=2))
+          secs = int((nxt - now).total_seconds())
+          cap = 5 * 3600 + 30 * 60
+          print(min(secs, cap), "true" if secs > cap else "false")
+          PY
+          )
+          echo "Attendo $secs secondi (solo attesa: $attesa)"
+          sleep "$secs"
+          gh workflow run aggiorna.yml --repo "$GITHUB_REPOSITORY" --ref main -f attesa="$attesa"
