@@ -2,9 +2,10 @@
 # I ticker sono quelli di Yahoo Finance (cerca il titolo su finance.yahoo.com e copia il simbolo).
 
 # Pagina "Fondi": i fondi scelti da King (26/11/2026), ognuno confrontato con il suo ETF benchmark.
-# ticker = simbolo Yahoo del fondo (se vuoto, la dashboard lo cerca da sola partendo dall'ISIN);
+# ticker = simbolo Yahoo del fondo, riserva per gli ultimi giorni se FT si ferma (vuoto = solo FT: per quei
+# fondi Yahoo non ha una quotazione utilizzabile; la ricerca automatica per ISIN è stata tolta il 09/12/2026);
 # benchmark = ETF di confronto (solo come metro di paragone: i fondi restano quelli della piattaforma ING).
-# Il ticker del benchmark può essere una lista di alternative: viene usata la prima che ha dati.
+# Il ticker del benchmark può essere una lista di alternative: si scarica la prima, le altre solo se la prima non ha dati.
 # valuta: "USD" se il benchmark è quotato in dollari (viene convertito in euro col cambio EUR/USD).
 # Lo storico lungo dei fondi arriva dal Financial Times (dal lancio), cercato per ISIN; Yahoo aggiunge gli ultimi giorni.
 fondi:
@@ -41,16 +42,16 @@ fondi:
         benchmark: { ticker: "IUSN.DE", name: "iShares MSCI World Small Cap" } }
     - { ticker: "0P000091FC.F", isin: "LU0245181838", name: "GS Global Small Cap CORE Equity", categoria: "Azionario satellite",
         benchmark: { ticker: "IUSN.DE", name: "iShares MSCI World Small Cap" } }
-    - { ticker: "", isin: "LU0329206832", name: "JPM Japan Strategic Value (non coperto)", categoria: "Azionario satellite",
+    - { ticker: "0P0000A1U6.F", isin: "LU0329206832", name: "JPM Japan Strategic Value (non coperto)", categoria: "Azionario satellite",
         benchmark: { ticker: ["SJPA.MI", "SJPA.L", "IJPA.AS"], name: "iShares Core MSCI Japan IMI" } }
     - { ticker: "", isin: "LU0117858752", name: "JPM Europe Strategic Value", categoria: "Azionario satellite",
-        benchmark: { ticker: ["IEFV.MI", "CEMS.DE"], name: "iShares MSCI Europe Value Factor" } }
+        benchmark: { ticker: "CEMS.DE", name: "iShares MSCI Europe Value Factor" } }
     # aggiunto da King il 27/11/2026: dividendi globali, tilt value e meno USA
     - { ticker: "", isin: "LU0261951957", name: "Fidelity Global Dividend Plus", categoria: "Azionario satellite",
         benchmark: { ticker: ["VGWD.DE", "VHYL.MI"], name: "Vanguard FTSE All-World High Dividend Yield" } }
     # aggiunto da King il 09/12/2026 (in analisi): azionario globale difensivo quantitativo, classe E EUR ad accumulazione.
     # Indice ufficiale MSCI World (già confrontato come "mercato"); come benchmark lo stile minima volatilità
-    - { ticker: "", isin: "LU0229519805", name: "Nordea 1 Global Stable Equity", categoria: "Azionario satellite",
+    - { ticker: "0P00001S9Y.F", isin: "LU0229519805", name: "Nordea 1 Global Stable Equity", categoria: "Azionario satellite",
         benchmark: { ticker: ["MVOL.MI", "IQQ0.DE"], name: "iShares Edge MSCI World Minimum Volatility (indice ufficiale: MSCI World)" } }
     - { ticker: "0P00000SHL.F", isin: "LU1882448407", name: "Amundi Emerging Europe, Middle East & Africa", categoria: "Azionario satellite",
         benchmark: { ticker: "EIMI.MI", name: "iShares Core MSCI EM IMI (manca un ETF EMEA)" } }
@@ -61,10 +62,10 @@ fondi:
         benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond" } }
     # 09/12/2026: King ha tolto Amundi EM Corporate High Yield (LU1882458380) e aggiunto due fondi Nordea, classe E EUR ad accumulazione
     # obbligazioni di banche e assicurazioni europee (subordinate, Tier 2 e AT1/CoCo): benchmark approssimato, l'ETF è solo investment grade
-    - { ticker: "", isin: "LU0772944731", name: "Nordea 1 European Financial Debt", categoria: "Obbligazionario",
+    - { ticker: "0P0000X4TH.F", isin: "LU0772944731", name: "Nordea 1 European Financial Debt", categoria: "Obbligazionario",
         benchmark: { ticker: ["IS3B.DE", "IS3B.F"], name: "iShares € Corp Bond Financials (indice vero: debito subordinato finanziario europeo)" } }
     # credito societario europeo "crossover" (tra BBB e B, esclusi i finanziari): confronto con l'high yield in euro
-    - { ticker: "", isin: "LU0733674179", name: "Nordea 1 European Cross Credit", categoria: "Obbligazionario",
+    - { ticker: "0P0000VHB0.F", isin: "LU0733674179", name: "Nordea 1 European Cross Credit", categoria: "Obbligazionario",
         benchmark: { ticker: ["IHYG.MI", "IHYG.L"], name: "iShares € High Yield Corp Bond" } }
     - { ticker: "0P0001CXEC.F", isin: "LU1786037017", name: "BSF Emerging Markets Short Duration Bond", categoria: "Obbligazionario",
         benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond (durata più lunga)" } }
@@ -73,15 +74,15 @@ fondi:
     - { ticker: "0P0000VZ7X.F", isin: "LU0766124712", name: "Fidelity Global Short Duration Income (non coperto)", categoria: "Obbligazionario",
         benchmark: { ticker: "AGGG.L", name: "iShares Core Global Aggregate Bond", valuta: "USD" } }
     # aggiunto da King il 04/12/2026: classe A-Acc-EUR (hedged), presente su ING Easypack
-    - { ticker: "", isin: "LU0882574998", name: "Fidelity Global Income (coperto EUR)", categoria: "Obbligazionario",
+    - { ticker: "0P0000YEDM.F", isin: "LU0882574998", name: "Fidelity Global Income (coperto EUR)", categoria: "Obbligazionario",
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
     # aggiunti da King il 09/12/2026, classe E EUR ad accumulazione, stesso team Nordea (tassi, Henrik Stille).
     # Indice ufficiale di entrambi: iBoxx € Covered Interest Rate 1Y Duration Hedged, senza ETF: confronto col monetario
-    - { ticker: "", isin: "LU1694214047", name: "Nordea 1 Low Duration European Covered Bond", categoria: "Obbligazionario",
+    - { ticker: "0P0001C2Z9.F", isin: "LU1694214047", name: "Nordea 1 Low Duration European Covered Bond", categoria: "Obbligazionario",
         benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
-    - { ticker: "", isin: "LU1915690918", name: "Nordea 1 Active Rates Opportunities", categoria: "Obbligazionario",
+    - { ticker: "0P0001FLOL.F", isin: "LU1915690918", name: "Nordea 1 Active Rates Opportunities", categoria: "Obbligazionario",
         benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
     # lanciato il 07/02/2023: prima del lancio la dashboard mostra un dato SIMULATO (marcato come tale) con un
     # fondo della stessa categoria, ABS europei a tasso variabile (correlazione mensile 0,85 nel periodo comune)
@@ -90,11 +91,11 @@ fondi:
         proxy: { isin: "LU1602255561", name: "Vontobel TwentyFour Asset Backed Securities (stessa categoria, altro gestore)" } }
     # classe in dollari: confrontata con i T-bill USA, entrambi in dollari
     - { ticker: "0P0001R3GX", isin: "LU2607190688", name: "MSIF Global Macro (obbligazionario, in USD)", categoria: "Obbligazionario",
-        benchmark: { ticker: ["IB01.L", "IB01.MI"], name: "iShares $ Treasury 0-1 anno (in USD)" } }
+        benchmark: { ticker: "IB01.L", name: "iShares $ Treasury 0-1 anno (in USD)" } }
     # --- azionario settoriale (aggiunti da King il 26/11/2026; tolto Schroder QEP Global Active Value)
     - { ticker: "", isin: "LU0208853944", name: "JPM Global Natural Resources", categoria: "Azionario settoriale",
         benchmark: { ticker: ["XDWM.DE", "XDWM.MI"], name: "Xtrackers MSCI World Materials (indice vero: S&P Global Mining & Energy)" } }
-    - { ticker: "", isin: "LU0114723033", name: "Fidelity Global Industrials", categoria: "Azionario settoriale",
+    - { ticker: "0P00000LGI.F", isin: "LU0114723033", name: "Fidelity Global Industrials", categoria: "Azionario settoriale",
         benchmark: { ticker: ["XDWI.DE", "XDWI.MI"], name: "Xtrackers MSCI World Industrials" } }
     - { ticker: "", isin: "LU0115773425", name: "Fidelity Global Technology", categoria: "Azionario settoriale",
         benchmark: { ticker: ["XDWT.DE", "XDWT.MI"], name: "Xtrackers MSCI World Information Technology" } }
@@ -109,8 +110,8 @@ fondi:
     # aggiunto da King il 27/11/2026: tematico megatrend con entrata graduale, lanciato a marzo 2025 (storico corto). Classe R EUR da confermare su ING
     # proxy (dato SIMULATO prima del lancio, marcato come tale): azionario globale + monetario, con la quota
     # azionaria stimata sul fondo stesso (beta delle ultime 26 settimane), ricalcolata a ogni aggiornamento
-    - { ticker: "", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
-        benchmark: { ticker: ["IUSQ.DE", "SSAC.MI"], name: "iShares MSCI ACWI" },
+    - { ticker: "0P0001UA1K.F", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
+        benchmark: { ticker: "IUSQ.DE", name: "iShares MSCI ACWI" },
         proxy: { mix: { azioni: "IUSQ.DE", monetario: "XEON.MI" }, name: "MSCI ACWI + monetario €STR alla quota azionaria attuale del fondo" } }
     # --- ritorno assoluto: confronto con il monetario in euro
     - { ticker: "0P00019UYD.F", isin: "LU1508158513", name: "BSF Systematic Asia Pacific Equity Absolute Return", categoria: "Ritorno assoluto",
@@ -162,52 +163,6 @@ fondi:
     "LU1069251277": { tipo: "Acc" }   # BSF Systematic Global Equity AR E2 EUR Hedged
     "LU1373035150": { tipo: "Acc" }   # BSF Systematic Style Factor AR E2 EUR
     "LU0107768136": { tipo: "Acc" }   # Schroder ISF Inflation Plus B Acc EUR
-
-# Pagina "Mercati" > USA, regimi macro: quadranti e polarizzazione si calcolano solo su strumenti con
-# storico lungo (i fondi hanno troppi pochi mesi per regime). Un indice viene escluso se ha meno di
-# min_anni di dati in comune con i dati macro della regione.
-regimi:
-  storico_dal: "1970-01-01"
-  min_anni: 20
-  indici:
-    - ["^GSPC", "S&P 500"]
-    - ["^DJI", "Dow Jones"]
-    - ["^NDX", "Nasdaq 100"]
-    - ["^RUT", "Russell 2000 (small cap)"]
-    - ["^GDAXI", "DAX"]
-    - ["^FTSE", "FTSE 100"]
-    - ["^N225", "Nikkei 225"]
-    - ["^HSI", "Hang Seng"]
-    - ["EEM", "Emergenti (EEM)"]
-    - ["VUSTX", "Treasury lunghi (fondo Vanguard)"]
-    - ["VFITX", "Treasury medi (fondo Vanguard)"]
-    - ["VWEHX", "High yield USA (fondo Vanguard)"]
-    - ["GC=F", "Oro"]
-  # settori USA: ETF Select Sector SPDR (dal 1998); XLC e XLRE sono troppo recenti e vengono esclusi
-  settori:
-    - ["XLK", "Tecnologia"]
-    - ["XLF", "Finanziari"]
-    - ["XLE", "Energia"]
-    - ["XLV", "Salute"]
-    - ["XLY", "Consumi discrezionali"]
-    - ["XLP", "Beni di prima necessità"]
-    - ["XLI", "Industriali"]
-    - ["XLB", "Materiali"]
-    - ["XLU", "Utility"]
-    - ["XLRE", "Immobiliare"]
-    - ["XLC", "Comunicazioni"]
-  # fattori: dove gli ETF sono recenti uso fondi indicizzati Vanguard con storico più lungo
-  fattori:
-    - ["VIVAX", "Value (Vanguard, dal 1992)"]
-    - ["VIGRX", "Growth (Vanguard, dal 1992)"]
-    - ["NAESX", "Small cap (Vanguard)"]
-    - ["VIMSX", "Mid cap (Vanguard, dal 1998)"]
-    - ["RSP", "S&P 500 equipesato"]
-    - ["VTV", "Value (ETF)"]
-    - ["VUG", "Growth (ETF)"]
-    - ["MTUM", "Momentum"]
-    - ["QUAL", "Quality"]
-    - ["USMV", "Bassa volatilità"]
 
 # Pagina "Mercati": tabelle giornaliere.
 mercati:
@@ -281,7 +236,6 @@ mercati:
     - ["^VIX3M", "VIX 3 mesi"]
     - ["^VIX6M", "VIX 6 mesi"]
     - ["^VXN", "VXN (vol Nasdaq 100)"]
-    - ["^RVX", "RVX (vol Russell 2000)"]
     - ["^VVIX", "VVIX (vol del VIX)"]
     - ["^SKEW", "SKEW (code)"]
     - ["^MOVE", "MOVE (vol Treasury)"]

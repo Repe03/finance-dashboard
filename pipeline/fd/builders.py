@@ -25,7 +25,6 @@ STRESS_EVENTS = [
     {"id": "rates22", "name": "Rialzo tassi 2022", "start": "2022-01-03", "end": "2022-10-12"},
     {"id": "dazi25", "name": "Dazi aprile 2025", "start": "2025-02-19", "end": "2025-04-08"},
 ]
-POLAR_THR = 0.9
 WINDOWS = {"1A": 1, "3A": 3, "5A": 5, "10A": 10}
 # da aumentare quando cambia il contenuto dei file: forza un ricalcolo completo al riavvio
 SCHEMA = 24
@@ -55,11 +54,13 @@ def update_meta(data_dir: Path, **stamps) -> None:
         meta["schema"] = SCHEMA
     meta["generated_at"] = now_iso()
     meta["demo"] = False
-    src = meta.get("sources", {})
+    # nel giro completo vengono interpellate tutte le fonti: l'elenco riparte da zero, così non restano
+    # righe di fonti tolte o di errori vecchi
+    src = {} if stamps.get("full_updated_at") else meta.get("sources", {})
     if stamps.get("options_updated_at"):
         # le fonti opzioni dipendono dal giro: tolgo quelle vecchie (es. un errore SPY di un giro precedente
         # che resterebbe in elenco anche quando SPY non viene più interpellato)
-        src = {k: v for k, v in src.items() if not k.startswith(("CBOE catena opzioni", "Yahoo opzioni", "OCC open interest"))}
+        src = {k: v for k, v in src.items() if not k.startswith(("CBOE catena opzioni", "Yahoo opzioni", "OCC open interest", "Calcolo opzioni"))}
     src.update(S.STATUS)
     meta["sources"] = src
     write_json(p, meta)
@@ -67,126 +68,41 @@ def update_meta(data_dir: Path, **stamps) -> None:
 
 # ============================================================================ macro (condiviso)
 def macro_inputs() -> dict:
-    ids = ["GDPC1", "CFNAIMA3", "CPIAUCSL", "CPILFESL", "PCEPILFE", "UNRATE", "PAYEMS", "ICSA", "DFF", "DGS3MO",
+    ids = ["GDPC1", "CPIAUCSL", "CPILFESL", "PCEPILFE", "UNRATE", "PAYEMS", "ICSA", "DFF", "DGS3MO",
            "GDP", "NCBCEL", "DFII10", "T10Y2Y", "T10Y3M", "BAMLH0A0HYM2", "BAMLC0A0CM",
            "DGS1MO", "DGS6MO", "DGS1", "DGS2", "DGS3", "DGS5", "DGS7", "DGS10", "DGS20", "DGS30"]
     ids += [x for reg in INTL.values() for x in reg["fred"]]
-    long = ("GDPC1", "CPIAUCSL", "GDP", "NCBCEL", "CFNAIMA3")
+    long = ("GDPC1", "CPIAUCSL", "GDP", "NCBCEL")
     out = {i: S.fred(i, start="1947-01-01" if i in long else "1990-01-01") for i in ids}
-    # BCE: inflazione armonizzata area euro (già in % annua)
-    # inflazione e disoccupazione area euro: Eurostat (aggiornato ogni mese), con la BCE come riserva
+    # inflazione area euro (già in % annua): storico dalla BCE, ultimi mesi da Eurostat, che da gennaio 2026
+    # pubblica l'HICP solo nel nuovo dataset ECOICOP 2 (prc_hicp_minr; il vecchio prc_hicp_manr è fermo a dicembre 2025).
+    # Ognuna delle due fa da riserva all'altra.
     out["ECB_HICP"] = S.freshest(
-        S.eurostat("prc_hicp_manr", ["M.RCH_A.CP00.EA", "M.RCH_A.CP00.EA21", "M.RCH_A.CP00.EA20"], "Eurostat inflazione HICP"),
         S.ecb("ICP", "M.U2.N.000000.4.ANR", "BCE inflazione HICP", start="1997-01-01"),
-        # da gennaio 2026 Eurostat pubblica l'HICP solo nel nuovo dataset ECOICOP 2 (prc_hicp_minr)
         S.eurostat_json("prc_hicp_minr", {"freq": "M", "unit": "RCH_A", "coicop18": "TOTAL"},
                         ["EA", "EA21", "EA20"], "Eurostat inflazione HICP (ECOICOP 2)"))
     out["ECB_HICP_CORE"] = S.freshest(
-        S.eurostat("prc_hicp_manr", ["M.RCH_A.TOT_X_NRG_FOOD.EA", "M.RCH_A.TOT_X_NRG_FOOD.EA21", "M.RCH_A.TOT_X_NRG_FOOD.EA20"], "Eurostat HICP core"),
         S.ecb("ICP", "M.U2.N.XEF000.4.ANR", "BCE inflazione HICP core", start="1997-01-01"),
         S.eurostat_json("prc_hicp_minr", {"freq": "M", "unit": "RCH_A", "coicop18": "TOT_X_NRG_FOOD"},
                         ["EA", "EA21", "EA20"], "Eurostat HICP core (ECOICOP 2)"))
-    out["EA_UNEMP"] = S.freshest(
-        S.eurostat_json("une_rt_m", {"freq": "M", "s_adj": "SA", "age": "TOTAL", "unit": "PC_ACT", "sex": "T"},
-                        ["EA21", "EA20", "EA"], "Eurostat disoccupazione"),
-        out.get("LRHUTTTTEZM156S"))
-    # produzione industriale area euro (mensile, indice destagionalizzato) per l'asse della crescita
-    out["EA_IP"] = S.eurostat("sts_inpr_m", ["M.PRD.B-D.SCA.I21.EA21", "M.PRD.B-D.SCA.I21.EA20", "M.PRD.B-D.SCA.I21.EA",
-                                             "M.PRD.B-D.SCA.I15.EA19"], "Eurostat produzione industriale", start="1995-01")
-
-    # inflazione Giappone e Cina: OCSE diretto (le copie su FRED si sono fermate), FRED come riserva
-    def _yoy(sid):
-        x = out.get(sid)
-        return (x.pct_change(12, fill_method=None) * 100).dropna() if x is not None else None
-    out["JP_CPI_YOY"] = S.freshest(S.oecd_cpi("JPN", "OCSE inflazione Giappone"), _yoy("JPNCPIALLMINMEI"))
-    out["CN_CPI_YOY"] = S.freshest(S.oecd_cpi("CHN", "OCSE inflazione Cina"), _yoy("CHNCPIALLMINMEI"))
+    # disoccupazione area euro: la copia OCSE su FRED (LRHUTTTTEZM156S) è ferma al 2023, resta solo Eurostat
+    out["EA_UNEMP"] = S.eurostat_json("une_rt_m", {"freq": "M", "s_adj": "SA", "age": "TOTAL", "unit": "PC_ACT", "sex": "T"},
+                                      ["EA21", "EA20", "EA"], "Eurostat disoccupazione")
+    # inflazione Cina: OCSE diretto (la copia su FRED è ferma ad aprile 2025). Il Giappone non è più disponibile
+    # gratis in forma aggiornata (OCSE e FRED fermi a giugno 2021): l'indicatore è stato tolto.
+    out["CN_CPI_YOY"] = S.oecd_cpi("CHN", "OCSE inflazione Cina")
     return out
 
 
-# Europa e Asia: serie FRED (OCSE/Eurostat) usate per indicatori e regime macro
+# Europa e Asia: serie FRED (OCSE/Eurostat) usate per gli indicatori delle sotto-pagine
 INTL = {
-    "EA": {"fred": ["CLVMNACSCAB1GQEA19", "LRHUTTTTEZM156S", "ECBDFR", "IRLTLT01DEM156N", "IRLTLT01ITM156N"]},
-    "JP": {"fred": ["JPNRGDPEXP", "JPNCPIALLMINMEI", "LRUN64TTJPM156S", "IRLTLT01JPM156N"]},
-    "CN": {"fred": ["CHNCPIALLMINMEI"]},
+    "EA": {"fred": ["CLVMNACSCAB1GQEA19", "ECBDFR", "IRLTLT01DEM156N", "IRLTLT01ITM156N"]},
+    "JP": {"fred": ["JPNRGDPEXP", "LRUN64TTJPM156S", "IRLTLT01JPM156N"]},
 }
 
 
-def regimes(fred: dict) -> dict:
-    """Regimi macro. Crescita con indicatori mensili tempestivi (USA: CFNAI; Eurozona: produzione
-    industriale), con il PIL trimestrale come riserva. Le versioni col PIL restano in "US_PIL"/"EA_PIL"
-    per il confronto (non vengono mostrate come regime)."""
-    out = {}
-
-    def safe(key, *a, **k):
-        try:
-            out[key] = A.regime(*a, **k)
-        except Exception:  # noqa: BLE001
-            log.exception("Regime %s non calcolato", key)
-
-    us_cpi = fred.get("CPIAUCSL")
-    if us_cpi is not None and fred.get("GDPC1") is not None:
-        safe("US_PIL", fred["GDPC1"], us_cpi, gdp_lag=4, cpi_lag=2)
-    if us_cpi is not None and fred.get("CFNAIMA3") is not None:
-        # CFNAI di un mese esce verso la fine del mese successivo: disponibile dal secondo mese dopo
-        safe("US", fred["CFNAIMA3"], us_cpi, growth_label="CFNAI, media 3 mesi (0 = crescita di trend)",
-             growth_mode="m_level", growth_unit="", gdp_lag=2, cpi_lag=2, infl_window=6,
-             recession_thr=-0.7, recession_rule="CFNAI a 3 mesi sotto -0,7 (soglia della Fed di Chicago)")
-    if "US" not in out and "US_PIL" in out:
-        out["US"] = out["US_PIL"]
-
-    # Eurozona e Giappone esclusi per scelta: i quadranti usano solo i dati USA, più lunghi e solidi
-    return out
-
-
-def inflation_diagnostics(fred: dict, regs: dict, rpx: dict) -> dict:
-    """Test diagnostico: quanto conta l'inflazione USA per i mercati con misure diverse.
-    Tutte le misure sono spostate di 2 mesi (data di pubblicazione) per evitare il look-ahead."""
-    cpi, core = fred.get("CPIAUCSL"), fred.get("CPILFESL")
-    if cpi is None or "US" not in regs:
-        return {}
-    lag = 2
-
-    def lagged(x):
-        x = x.copy()
-        x.index = x.index + pd.DateOffset(months=lag)
-        return x
-
-    h = lagged(A.yoy_monthly(cpi))
-    c = lagged(A.yoy_monthly(core)) if core is not None else None
-    var = {
-        "attuale": ("Regime attuale (quadrante confermato)", regs["US"]["frame"]["i_up"]),
-        "cpi_4m": ("CPI headline vs media dei 4 mesi prima, senza conferma", h > h.shift(1).rolling(4).mean()),
-        "core_4m": ("CPI core vs media dei 4 mesi prima", c > c.shift(1).rolling(4).mean() if c is not None else None),
-        "cpi_12m": ("CPI headline più alto di 12 mesi prima", h > h.shift(12)),
-        "core_12m": ("CPI core più alto di 12 mesi prima", c > c.shift(12) if c is not None else None),
-        "cpi_6m": ("CPI headline vs media dei 6 mesi prima", h > h.shift(1).rolling(6).mean()),
-        "livello_3": ("Inflazione sopra il 3%", h > 3),
-    }
-    out = {"note": "coef = segno × (1 − p-value Newey-West); negativo = rende meno quando l'inflazione sale",
-           "misure": {k: v[0] for k, v in var.items()}, "risultati": {}}
-    for t, px in rpx.items():
-        mr = A.monthly_returns(px)
-        row = {}
-        for k, (_, sig) in var.items():
-            if sig is None:
-                continue
-            for per, start in (("tutto", None), ("dal_2000", "2000-01-01")):
-                j = pd.concat([mr, sig.astype(float)], axis=1, keys=["r", "a"]).dropna()
-                if start:
-                    j = j.loc[start:]
-                a = j["a"].astype(bool)
-                if a.sum() < 12 or (~a).sum() < 12:
-                    continue
-                tt, pv = A._hac_diff(j["r"].values, a.values)
-                d = j["r"][a].mean() - j["r"][~a].mean()
-                row[f"{k}|{per}"] = {"coef": A.r(float(np.sign(d) * (1 - pv)), 3), "diff_ann": A.r(d * 12),
-                                     "mesi": int(len(j)), "da": j.index[0].strftime("%Y-%m")}
-        out["risultati"][t] = row
-    return out
-
-
 # ============================================================================ overview.json (pagina Fondi)
-def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
+def build_overview(cfg: dict, fred: dict) -> dict:
     """Pagina Fondi: ogni fondo è confrontato con il proprio ETF benchmark (chiave "benchmark" del fondo in
     config.yaml; se manca, quello generale). Serie in dollari (valuta: "USD") convertite in euro."""
     fc = cfg["fondi"]
@@ -209,7 +125,7 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
     S.STATUS["FT storico fondi"] = {"ok": bool(ft), **({} if ft else {"error": "nessun fondo letto"}),
                                      "note": f"{len(ft)} fondi su {len(fc['assets'])}"}
     for a in fc["assets"]:
-        t = a.get("ticker") or (S.yahoo_isin(a["isin"]) if a.get("isin") else None)
+        t = a.get("ticker")
         if not t and a.get("isin") in ft:
             t = "FT:" + a["isin"]  # solo FT
         if not t:
@@ -228,10 +144,18 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
     # mercato azionario di riferimento: per misurare crolli e decorrelazione di tutti i fondi (anche
     # obbligazionari e a ritorno assoluto, il cui benchmark è il monetario)
     mkt = fc.get("mercato") or {"ticker": "SWDA.MI", "name": "MSCI World (SWDA)"}
-    tick = list(dict.fromkeys([a["ticker"] for a in assets] + allb + cand(bench["ticker"]) + cand(mkt["ticker"])))
+    # dei benchmark con più alternative scarico solo la prima; le altre solo se la prima non ha dati
+    first = [a["bench"]["ticker"][0] for a in assets] + cand(bench["ticker"])[:1] + cand(mkt["ticker"])[:1]
+    tick = list(dict.fromkeys([a["ticker"] for a in assets] + first))
     ft_usd = any(r[1] == "USD" for r in ft.values())
     px = S.yahoo_daily([t for t in tick if not t.startswith("FT:")] + (["EURUSD=X"] if usd or ft_usd else []),
                        start=fc.get("storico_dal", "2005-01-01"), label="Yahoo watchlist")
+    alt = [x for c in [a["bench"]["ticker"] for a in assets] + [cand(bench["ticker"]), cand(mkt["ticker"])]
+           if c[0] not in px for x in c[1:] if x not in px]
+    if alt:
+        px.update(S.yahoo_daily(list(dict.fromkeys(alt)), start=fc.get("storico_dal", "2005-01-01"),
+                                label="Yahoo benchmark alternativi"))
+    tick = list(dict.fromkeys(tick + allb + cand(bench["ticker"]) + cand(mkt["ticker"])))
     fx = px.pop("EURUSD=X", None)
     for a in assets:
         r = ft.get(a["isin"])
@@ -354,7 +278,7 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
               "p": {t: [A.r(v, 4) for v in wk[t].tolist()] for t in wk.columns},
               "rf": [A.r(v, 3) for v in rfw.tolist()] if rfw is not None else None}
 
-    quant = _quant_block(fc, px, assets, mkt, weekly, rf)
+    quant = _quant_block(fc, px, assets, mkt, weekly, rf, fx)
 
     end = allp.index.max()
     at = [a["ticker"] for a in assets]
@@ -436,7 +360,7 @@ def _proxies(fc: dict, px: dict, assets: list, fx) -> dict:
     return out
 
 
-def _quant_block(fc: dict, px: dict, assets: list, mkt: dict, weekly: dict, rf=None) -> dict:
+def _quant_block(fc: dict, px: dict, assets: list, mkt: dict, weekly: dict, rf=None, fx=None) -> dict:
     """Indicatori quant: costanza su finestre mobili, comportamento nelle settimane di crollo, sensibilità alla
     sfiducia verso gli USA e analisi di stile. I fattori sono ETF USA in dollari convertiti in euro."""
     fz = fc.get("fattori") or {}
@@ -444,14 +368,15 @@ def _quant_block(fc: dict, px: dict, assets: list, mkt: dict, weekly: dict, rf=N
     st_usd = [tuple(x) for x in fz.get("stile", [])]
     st_eur = [tuple(x) for x in fz.get("stile_eur", [])]
     out: dict = {"rolling": {}, "stab": {}, "crash": {}, "usa": {}, "style": {}, "style_names": {}}
+    fx_t = [sp["usa"], sp["resto"]] + [t for t, _ in st_usd]
+    # i fattori in euro già scaricati per la pagina Fondi (es. XEON.MI) non vengono riscaricati
+    fpx = {t: px[t] for t, _ in st_eur if t in px}
+    need = [t for t in dict.fromkeys(fx_t + [t for t, _ in st_eur]) if t not in fpx] + ([] if fx is not None else ["EURUSD=X"])
     try:
-        fx_t = [sp["usa"], sp["resto"]] + [t for t, _ in st_usd]
-        fpx = S.yahoo_daily(list(dict.fromkeys(fx_t + [t for t, _ in st_eur] + ["EURUSD=X"])),
-                            start=fc.get("storico_dal", "2005-01-01"), label="Yahoo fattori quant")
+        fpx.update(S.yahoo_daily(need, start=fc.get("storico_dal", "2005-01-01"), label="Yahoo fattori quant"))
     except Exception:  # noqa: BLE001
         log.exception("fattori quant")
-        fpx = {}
-    fx = fpx.get("EURUSD=X")
+    fx = fx if fx is not None else fpx.get("EURUSD=X")
     if fx is not None:
         for t in fx_t:
             if t in fpx:
@@ -497,49 +422,6 @@ def _quant_block(fc: dict, px: dict, assets: list, mkt: dict, weekly: dict, rf=N
     return out
 
 
-def build_regimes(cfg: dict, fred: dict, regs: dict) -> dict:
-    """Coperture per portafogli strategici su indici, settori e fattori con storico lungo (sezione "regimi"
-    di config.yaml). I quadranti qui sono quelli storici a posteriori (recessioni NBER x inflazione sopra
-    soglia): misurano come si comportano gli asset nelle fasi vere del ciclo, non servono al timing.
-    Chi ha meno di min_anni di dati viene escluso."""
-    cpi = fred.get("CPIAUCSL")
-    if cpi is None:
-        return {}
-    rc = cfg.get("regimi", {})
-    min_m = int(12 * float(rc.get("min_anni", 20)))
-    thr_i = float(rc.get("soglia_inflazione", 3.0))
-    frame = A.historical_frame(cpi, thr_i)
-    groups = [("indici", "Indici"), ("settori", "Settori"), ("fattori", "Fattori")]
-    items = [{"ticker": t, "name": n, "group": g} for g, _ in groups for t, n in rc.get(g, [])]
-    rpx = S.yahoo_daily(list(dict.fromkeys(x["ticker"] for x in items)), start=rc.get("storico_dal", "1970-01-01"),
-                        label="Yahoo indici regimi")
-    bench = rpx.get("^GSPC")
-    polar, qperf, hedge, stress, assets, excluded = {}, {}, {}, {}, [], []
-    for x in items:
-        t = x["ticker"]
-        if t not in rpx:
-            excluded.append({**x, "why": "nessun dato"})
-            continue
-        pol = A.polarization(rpx[t], frame, POLAR_THR, min_months=min_m)
-        if pol is None:
-            first = rpx[t].dropna().index.min()
-            excluded.append({**x, "why": f"storico dal {first:%Y}"})
-            continue
-        polar[t] = pol
-        qperf[t] = A.quadrant_perf(rpx[t], frame)
-        hedge[t] = A.hedge_stats(rpx[t], bench, frame)
-        stress[t] = A.stress_returns(rpx[t])
-        assets.append(x)
-    dist = {k: int((frame["q"] == k).sum()) for k in A.QUAD_LABEL}
-    return {"groups": [{"id": g, "label": lab} for g, lab in groups], "assets": assets, "excluded": excluded,
-            "min_anni": min_m // 12, "polarization": polar, "quadrant_perf": qperf, "threshold": POLAR_THR,
-            "hedge": hedge, "stress": stress, "episodes": [e[0] for e in A.STRESS_EPISODES],
-            "labels": A.HIST_LABEL, "distribution": dist, "months": int(len(frame)),
-            "since": frame.index[0].strftime("%Y-%m"),
-            "method": {"tipo": "storico", "inflazione_soglia": thr_i,
-                       "ultima_recessione": A.NBER_RECESSIONS[-1][0] + " / " + A.NBER_RECESSIONS[-1][1]}}
-
-
 # ============================================================================ markets.json (Quadro, Mercati)
 def _curve(series: dict[str, pd.Series | None], tenors: list[str]) -> dict | None:
     df = pd.concat({k: v for k, v in series.items() if v is not None}, axis=1).ffill().dropna(how="all")
@@ -554,7 +436,7 @@ def _curve(series: dict[str, pd.Series | None], tenors: list[str]) -> dict | Non
     return {"tenors": tenors, "oggi": at(0), "1 mese fa": at(30), "1 anno fa": at(365), "date": d.strftime("%Y-%m-%d")}
 
 
-def build_markets(cfg: dict, fred: dict, regs: dict) -> dict:
+def build_markets(cfg: dict, fred: dict) -> dict:
     mc = cfg["mercati"]
     allt = [t for g in mc.values() for t, _ in g]
     px = S.yahoo_daily(allt, start=(pd.Timestamp.today() - pd.DateOffset(years=2)).strftime("%Y-%m-%d"), label="Yahoo mercati")
@@ -672,8 +554,7 @@ def build_markets(cfg: dict, fred: dict, regs: dict) -> dict:
     kpi("Fed funds", fred.get("DFF"), "%", None, "tasso effettivo", "%Y-%m-%d")
     out["macro_kpis"] = k
 
-    # quadranti macro e polarizzazione tolti su richiesta di King (26/11/2026): il codice resta in
-    # regimes()/build_regimes() ma non viene più calcolato né mostrato
+    # quadranti macro e polarizzazione tolti su richiesta di King (26/11/2026)
     out["regime"] = {}
     out["macro_regions"] = intl_kpis(fred)
     return out
@@ -709,7 +590,6 @@ def intl_kpis(fred: dict) -> dict:
     ]
     jp = [
         _kpi(yoy("JPNRGDPEXP", 4), "PIL reale Giappone", "% a/a", "up", quarterly=True),
-        _kpi(fred.get("JP_CPI_YOY"), "Inflazione Giappone", "% a/a", "down"),
         _kpi(fred.get("LRUN64TTJPM156S"), "Disoccupazione Giappone", "%", "down"),
         _kpi(fred.get("IRLTLT01JPM156N"), "JGB 10 anni", "%", None, "mensile OCSE"),
         _kpi(fred.get("CN_CPI_YOY"), "Inflazione Cina", "% a/a", None),
@@ -775,18 +655,15 @@ def build_live(cfg: dict) -> dict:
 
 # ============================================================================ options.json
 def build_options() -> dict | None:
-    """Prima CBOE; se non risponde (spesso blocca i download automatici) uso Yahoo. Su Yahoo l'open
-    interest delle opzioni SPX è spesso quasi vuoto: in quel caso uso le opzioni SPY (ETF sull'S&P 500,
-    dati completi) convertite in punti SPX, e da SPX tengo solo movimento atteso, IV e skew."""
-    j = S.cboe_chain("_SPX")
-    if j is not None:
-        return OPT.build(j, "SPX")
-    # CBOE blocca spesso i download automatici: lo segno come sostituito, non come errore
-    S.STATUS["CBOE catena opzioni"] = {"ok": True, "note": "non disponibile, sostituita da Yahoo"}
+    """Open interest ufficiale OCC (cassa di compensazione USA, gratuito, aggiornato a fine giornata) e
+    volatilità implicite Yahoo per la gamma. Se l'OCC non risponde resta solo Yahoo, il cui open interest
+    SPX è spesso incompleto: in quel caso lo segnalo e nascondo i valori che ne dipendono.
+    (Tolte il 09/12/2026 le fonti che non servivano più: CBOE, che rifiutava sempre i download automatici,
+    e le opzioni SPY, superate dall'open interest OCC.)"""
     js = S.yahoo_spx_chain()
-    yahoo_txt = ("volatilità implicite Yahoo Finance (dati ritardati ~15 minuti), gamma calcolata con Black-Scholes")
-    # open interest ufficiale OCC (gratuito, aggiornato a fine giornata) + volatilità implicite Yahoo
-    occ = S.occ_open_interest("SPX") if js else None
+    if js is None:
+        return None
+    occ = S.occ_open_interest("SPX")
     if occ is not None:
         try:
             o = OPT.build(OPT.chain_from_occ(occ, js), "SPX")
@@ -804,33 +681,16 @@ def build_options() -> dict | None:
         except Exception as e:  # noqa: BLE001
             S.STATUS["OCC open interest"] = {"ok": False, "error": f"calcolo con dati OCC fallito: {e}"}
             log.exception("GEX con dati OCC non calcolata, uso solo Yahoo")
-    spx = OPT.build(js, "SPX") if js else None
-    if spx:
-        spx["method"] = spx["method"].replace("gamma CBOE (dati ritardati ~15 minuti)", yahoo_txt)
-    pcr = (spx or {}).get("summary", {}).get("pcr_oi")
-    if spx and pcr is not None and pcr >= 0.6:
+    spx = OPT.build(js, "SPX")
+    spx["source"] = "Yahoo"
+    pcr = spx.get("summary", {}).get("pcr_oi")
+    if pcr is not None and pcr >= 0.6:
         return spx
-    jy = S.yahoo_spx_chain(underlying="SPY")
-    spy = OPT.build(jy, "SPX") if jy else None
-    pcr_spy = (spy or {}).get("summary", {}).get("pcr_oi")
-    if spy and pcr_spy is not None and pcr_spy >= 0.6:
-        spy["method"] = ("Open interest e gamma dalle opzioni SPY (ETF sull'S&P 500, circa 1/10 dell'indice), "
-                         "convertite in punti SPX: Yahoo non fornisce l'open interest completo delle opzioni SPX. "
-                         "Le opzioni SPX quotate a Chicago sono molte di più, quindi i valori in dollari sono "
-                         "una parte del totale; i livelli (supporti, resistenze, gamma zero) sono indicativi. "
-                         + spy["method"].replace("gamma CBOE (dati ritardati ~15 minuti)", yahoo_txt))
-        spy["source_underlying"] = "SPY"
-        if spx:  # movimento atteso, IV e skew restano quelli dell'indice
-            for k in ("expected_move", "expected_move_pct", "atm_iv_30d", "iv_expiry", "skew_25d", "front_expiry"):
-                spy["summary"][k] = spx["summary"].get(k)
-            spy["spot"] = spx["spot"]
-        return spy
-    if spx is None:
-        return None
-    # nessuna fonte con open interest completo: avviso e nascondo i valori che ne dipendono
-    warn = (f"ATTENZIONE: l'open interest di Yahoo sembra incompleto (put/call OI {pcr:.2f}, di norma su SPX "
-            "è sopra 1): GEX, supporti/resistenze e max pain vanno presi con cautela. Movimento atteso, "
-            "volatilità implicita e skew restano validi perché usano solo i prezzi. ")
+    # open interest Yahoo incompleto: avviso e nascondo i valori che ne dipendono
+    warn = ("ATTENZIONE: l'open interest ufficiale OCC oggi non è arrivato e quello di Yahoo sembra incompleto"
+            + (f" (put/call OI {pcr:.2f}, di norma su SPX è sopra 1)" if pcr is not None else "")
+            + ": GEX, supporti/resistenze e max pain vanno presi con cautela. Movimento atteso, volatilità "
+            "implicita e skew restano validi perché usano solo i prezzi. ")
     spx["method"] = warn + spx["method"]
     spx["summary"]["oi_affidabile"] = False
     spx["summary"]["max_pain_front"] = None
@@ -847,11 +707,10 @@ def run(mode: str, cfg: dict, data_dir: Path) -> None:
     if mode in ("full", "all"):
         log.info("Scarico dati macro (FRED)…")
         fred = macro_inputs()
-        regs = {}  # quadranti macro disattivati
         log.info("Calcolo pagina Mercati…")
-        write_json(data_dir / "markets.json", build_markets(cfg, fred, regs))
+        write_json(data_dir / "markets.json", build_markets(cfg, fred))
         log.info("Calcolo pagina Fondi…")
-        write_json(data_dir / "overview.json", build_overview(cfg, fred, regs))
+        write_json(data_dir / "overview.json", build_overview(cfg, fred))
         stamps["full_updated_at"] = now_iso()
     if mode in ("live", "full", "all"):
         log.info("Aggiorno i prezzi del giorno…")
@@ -865,6 +724,6 @@ def run(mode: str, cfg: dict, data_dir: Path) -> None:
                 write_json(data_dir / "options.json", o)
                 stamps["options_updated_at"] = now_iso()
         except Exception as e:  # noqa: BLE001
-            S.STATUS["CBOE catena opzioni"] = {"ok": False, "error": f"calcolo fallito: {e}"}
+            S.STATUS["Calcolo opzioni SPX"] = {"ok": False, "error": f"calcolo fallito: {e}"}
             log.exception("Opzioni non calcolate")
     update_meta(data_dir, **stamps)
