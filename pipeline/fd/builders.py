@@ -674,8 +674,24 @@ def build_options() -> dict | None:
     # CBOE blocca spesso i download automatici: lo segno come sostituito, non come errore
     S.STATUS["CBOE catena opzioni"] = {"ok": True, "note": "non disponibile, sostituita da Yahoo"}
     js = S.yahoo_spx_chain()
-    spx = OPT.build(js, "SPX") if js else None
     yahoo_txt = ("volatilità implicite Yahoo Finance (dati ritardati ~15 minuti), gamma calcolata con Black-Scholes")
+    # open interest ufficiale OCC (gratuito, aggiornato a fine giornata) + volatilità implicite Yahoo
+    occ = S.occ_open_interest("SPX") if js else None
+    if occ is not None:
+        try:
+            o = OPT.build(OPT.chain_from_occ(occ, js), "SPX")
+            if o["summary"].get("pcr_oi") is not None:
+                o["method"] = ("GEX stimata con l'open interest ufficiale OCC (cassa di compensazione USA, aggiornato "
+                               "una volta al giorno a fine seduta) e le volatilità implicite Yahoo Finance (ritardo "
+                               "~15 minuti); gamma calcolata con Black-Scholes. Ipotesi standard: market maker lunghi "
+                               "call e corti put. Scadenze fino a 90 giorni, strike entro ±20% dal prezzo. Valori in $ "
+                               "per 1% di movimento dell'indice. È una stima: non conosciamo le posizioni reali.")
+                o["source"] = "OCC + Yahoo"
+                return o
+        except Exception as e:  # noqa: BLE001
+            S.STATUS["OCC open interest"] = {"ok": False, "error": f"calcolo con dati OCC fallito: {e}"}
+            log.exception("GEX con dati OCC non calcolata, uso solo Yahoo")
+    spx = OPT.build(js, "SPX") if js else None
     if spx:
         spx["method"] = spx["method"].replace("gamma CBOE (dati ritardati ~15 minuti)", yahoo_txt)
     pcr = (spx or {}).get("summary", {}).get("pcr_oi")

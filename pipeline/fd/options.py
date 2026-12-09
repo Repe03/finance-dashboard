@@ -200,3 +200,51 @@ def build(j: dict, symbol: str = "SPX") -> dict:
                    "i market maker siano lunghi call e corti put. Scadenze fino a 90 giorni. Valori in $ per 1% di "
                    "movimento dell'indice. È una stima: non conosciamo le posizioni reali."),
     }
+
+
+def chain_from_occ(occ: pd.DataFrame, yahoo: dict, max_days: int = 90, band: float = 0.2) -> dict:
+    """Catena nel formato CBOE costruita con l'open interest ufficiale OCC e le volatilità implicite Yahoo.
+
+    Per ogni scadenza la curva di volatilità implicita (media call/put per strike, solo valori sensati)
+    è interpolata sugli strike dell'OCC; gamma e delta sono calcolate con Black-Scholes (tasso 4%).
+    Se una scadenza manca su Yahoo uso la curva della scadenza Yahoo più vicina. Prezzi e volumi vengono
+    da Yahoo dove il contratto c'è (servono per movimento atteso e rapporto put/call sui volumi)."""
+    import math
+
+    spot, ydf, now = parse_chain(yahoo)
+    if ydf.empty:
+        raise ValueError("Yahoo senza volatilità implicite")
+    today = pd.Timestamp(now.date())
+    ok = ydf[(ydf.iv > 0.01) & (ydf.iv < 5) & ((ydf.strike / spot - 1).abs() <= band + 0.05)]
+    curves = {}
+    for e, g in ok.groupby("expiry"):
+        s = g.groupby("strike").iv.mean().sort_index()
+        if len(s) >= 3:
+            curves[pd.Timestamp(e)] = (s.index.values.astype(float), s.values.astype(float))
+    if not curves:
+        raise ValueError("Yahoo senza volatilità implicite valide")
+    yexp = sorted(curves)
+    quote = {(pd.Timestamp(r.expiry), r.type, float(r.strike)): r for r in ydf.itertuples(index=False)}
+    occ = occ[(occ.expiry >= today) & (occ.expiry <= today + pd.Timedelta(days=max_days))
+              & ((occ.strike / spot - 1).abs() <= band)]
+    rate, opts = 0.04, []
+    for row in occ.itertuples(index=False):
+        e = pd.Timestamp(row.expiry)
+        ce = e if e in curves else min(yexp, key=lambda x: abs(x - e))
+        ks, ivs = curves[ce]
+        K = float(row.strike)
+        iv = float(np.interp(K, ks, ivs))
+        T = max((e + pd.Timedelta(hours=21) - pd.Timestamp(now)).total_seconds() / (365 * 24 * 3600), 1 / (365 * 24))
+        d1 = (math.log(spot / K) + (rate + 0.5 * iv * iv) * T) / (iv * math.sqrt(T))
+        gamma = math.exp(-0.5 * d1 * d1) / (math.sqrt(2 * math.pi) * spot * iv * math.sqrt(T))
+        nd1 = 0.5 * (1 + math.erf(d1 / math.sqrt(2)))
+        for typ, oi in (("C", row.call_oi), ("P", row.put_oi)):
+            q = quote.get((e, typ, K))
+            opts.append({"option": f"SPX{e:%y%m%d}{typ}{int(round(K * 1000)):08d}", "iv": iv, "gamma": gamma,
+                         "delta": nd1 if typ == "C" else nd1 - 1, "open_interest": float(oi),
+                         "volume": float(q.volume) if q is not None else 0.0,
+                         "bid": float(q.bid) if q is not None else 0.0, "ask": float(q.ask) if q is not None else 0.0})
+    if not opts:
+        raise ValueError("nessun contratto OCC nel range")
+    return {"timestamp": now.strftime("%Y-%m-%d %H:%M:%S"), "data": {"current_price": spot, "options": opts},
+            "source": "occ+yahoo"}
