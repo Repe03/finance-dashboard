@@ -198,7 +198,7 @@ def build(j: dict, symbol: str = "SPX") -> dict:
                        "net_gex": r(sub.gex.sum(), 0), "call_wall": float(c.idxmax()) if len(c) else None,
                        "put_wall": float(p.idxmin()) if len(p) else None, "oi": r(sub.oi.sum(), 0)})
     return {
-        "symbol": symbol, "spot": r(spot, 2), "asof": now.strftime("%Y-%m-%dT%H:%M:%S"),
+        "symbol": symbol, "spot": r(spot, 2), "asof": now.strftime("%Y-%m-%dT%H:%M:%SZ"),  # UTC: il sito lo mostra in ora italiana
         "views": views, "summary": summary, "by_expiry": by_exp,
         "method": ("GEX stimata da open interest e gamma CBOE (dati ritardati ~15 minuti), con l'ipotesi standard che "
                    "i market maker siano lunghi call e corti put. Scadenze fino a 90 giorni. Valori in $ per 1% di "
