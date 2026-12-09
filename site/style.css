@@ -424,3 +424,9 @@ table.t.t-wrap th, table.t.t-wrap td { white-space: normal; }
 .ss-catw-tot { margin-top: 8px; font-size: 12px; color: var(--text-2); }
 .ss-catw-tot b { color: var(--text); font-family: "JetBrains Mono", monospace; }
 .ss-catw-tot .warn { color: var(--ss-red-hi); }
+
+/* storico simulato prima del lancio dei fondi giovani: deve sempre distinguersi dal dato vero */
+.sim-note { border: 1px dashed var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12.5px; line-height: 1.5; color: var(--text-2, inherit); background: rgba(250,178,25,.06); }
+.sim-note b { color: var(--warn); }
+.sim-tag { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--warn); border: 1px dashed var(--warn); border-radius: 4px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
+table.t tr.sim td.n { font-style: italic; opacity: .8; }

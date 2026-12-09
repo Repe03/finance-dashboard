@@ -48,6 +48,7 @@
       </div>
       <div class="controls" style="margin:0">
         <div class="seg small" id="period-seg"></div>
+        <div id="ext-box" style="display:none;align-items:center;gap:6px"><span class="ctl-label">Prima del lancio</span><div class="seg small" id="ext-seg"></div></div>
         <label class="check"><input type="checkbox" id="cmp-bench"> Confronta con benchmark</label>
       </div>
     </div>
@@ -117,7 +118,9 @@
     <div>
       <div class="ss-title"><span>⚙️</span> Parametri</div>
       <div class="ss-param"><div class="ss-plabel">Ribilanciamento</div><div class="seg small" id="pf-reb-seg"></div></div>
-      <label class="ss-check"><input type="checkbox" id="pf-proxy"> Prima del lancio di un fondo usa il suo ETF benchmark (permette di vedere anche le crisi più vecchie)</label>
+      <div class="ss-param" id="pf-soglia-box" style="display:none;flex-wrap:wrap;gap:8px;align-items:center"><div class="ss-plabel">Soglia di scostamento</div><input id="pf-soglia" class="ss-in" type="text" inputmode="decimal" style="width:70px;text-align:right"> <div class="seg small" id="pf-soglia-tipo" style="display:inline-flex;white-space:nowrap;flex-wrap:nowrap"></div> <div id="pf-soglia-note" style="color:var(--muted);font-size:12px;flex-basis:100%"></div></div>
+      <div class="ss-param"><div class="ss-plabel">Prima del lancio di un fondo</div><div class="seg small" id="pf-proxy-seg"></div></div>
+      <div class="ss-pnote" id="pf-proxy-note" style="color:var(--muted);font-size:12px;margin:-4px 0 10px"></div>
       <div class="ss-param"><div class="ss-plabel">Patrimonio da collocare</div><input id="pf-cap" class="ss-in" type="text" inputmode="numeric" placeholder="es. 100.000" style="width:140px;text-align:right"> <span style="color:var(--muted);font-size:12px">€ · con l'importo puoi scrivere gli euro per ogni fondo invece della percentuale</span></div>
       <div class="ss-catw-box">
         <div class="ss-plabel">Pesi per categoria</div>

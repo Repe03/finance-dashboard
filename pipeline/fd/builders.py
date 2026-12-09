@@ -28,7 +28,7 @@ STRESS_EVENTS = [
 POLAR_THR = 0.9
 WINDOWS = {"1A": 1, "3A": 3, "5A": 5, "10A": 10}
 # da aumentare quando cambia il contenuto dei file: forza un ricalcolo completo al riavvio
-SCHEMA = 22
+SCHEMA = 23
 
 
 def now_iso() -> str:
@@ -269,6 +269,10 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
     if rf is None or not len(rf):
         rf = fred.get("DGS3MO")
 
+    # fondi giovani: storico SIMULATO prima del lancio (chiave "proxy" in config.yaml). Le serie vere restano
+    # intatte: la parte simulata vive in una serie a parte "SIM:<isin>" e in statistiche a parte (stats_sim)
+    sims = _proxies(fc, px, assets, fx)
+
     # serie per il grafico: settimanale nel passato remoto, giornaliera negli ultimi 5 anni
     allp = pd.concat(px, axis=1).sort_index()
     cut = allp.index.max() - pd.DateOffset(years=5)
@@ -278,6 +282,8 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
     for t in chart.columns:  # niente valori prima della nascita dello strumento
         first = px[t].index.min()
         chart.loc[chart.index < first, t] = np.nan
+        if str(t).startswith("SIM:"):  # la parte simulata si ferma al lancio
+            chart.loc[chart.index > px[t].index.max(), t] = np.nan
     chart = chart.dropna(how="all")
 
     stats = {}
@@ -293,10 +299,47 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
     for w, yrs in WINDOWS.items():
         stats_mkt[w] = {a["ticker"]: (A.window_stats(px[a["ticker"]], px[mt], rf, yrs) if mt in px else None) for a in assets}
 
+    # statistiche allungate prima del lancio, solo per le finestre che il dato vero non copre (al massimo 5 anni:
+    # oltre, il dato sarebbe quasi tutto ricostruito). Due versioni, scelte da King nella pagina:
+    # "sim" = proxy su misura (config.yaml, chiave proxy), "bm" = rendimenti del suo ETF benchmark
+    def _ext_bench(t, bt):
+        real = px[t].dropna()
+        b = px[bt].dropna()
+        pre = b[b.index <= real.index.min()]
+        if len(pre) < 60:
+            return None
+        pre = pre / pre.iloc[-1] * real.iloc[0]
+        return pd.concat([pre[pre.index < real.index.min()], real]).sort_index()
+
+    stats_sim, stats_mkt_sim, stats_bm, stats_mkt_bm = {}, {}, {}, {}
+    for w, yrs in WINDOWS.items():
+        stats_sim[w], stats_mkt_sim[w], stats_bm[w], stats_mkt_bm[w] = {}, {}, {}, {}
+        for a in assets:
+            t, bt = a["ticker"], a["bench"]["ticker"]
+            if yrs > 5 or stats[w].get(t) is not None or t not in px or bt not in px or bt == t:
+                continue
+            launch = px[t].index.min()
+            for full, st, sm in ((sims.get(t), stats_sim, stats_mkt_sim), (_ext_bench(t, bt), stats_bm, stats_mkt_bm)):
+                if full is None:
+                    continue
+                x = A.window_stats(full, px[bt], rf, yrs)
+                if x is None:
+                    continue
+                start = min(full.index.max(), px[bt].index.max()) - pd.DateOffset(years=yrs)
+                x["anni_sim"] = round((launch - start).days / 365.25, 1)
+                st[w][t] = x
+                if mt in px:
+                    sm[w][t] = A.window_stats(full, px[mt], rf, yrs)
+    for a in assets:  # data di lancio dei fondi giovani, per il selettore della pagina
+        if any(a["ticker"] in stats_bm[w] or a["ticker"] in stats_sim[w] for w in WINDOWS):
+            a["lancio"] = px[a["ticker"]].index.min().strftime("%Y-%m-%d")
+
     # prezzi settimanali di fondi, benchmark e mercato per la pagina Portafoglio (calcoli nel browser)
     wk = allp.resample("W-FRI").last().ffill(limit=2)
     for t in wk.columns:
         wk.loc[wk.index < px[t].index.min(), t] = np.nan
+        if str(t).startswith("SIM:"):
+            wk.loc[wk.index > px[t].index.max() + pd.Timedelta(days=6), t] = np.nan
     wk = wk.dropna(how="all")
     rfw = None
     if rf is not None and len(rf):
@@ -322,10 +365,69 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
         "assets": assets, "benchmark": bench, "missing": missing,
         "bench_names": {a["bench"]["ticker"]: a["bench"]["name"] for a in assets},
         "dates": [d.strftime("%Y-%m-%d") for d in chart.index],
-        "series": {t: [A.r(v, 4) for v in chart[t].tolist()] if t in chart else [] for t in tick},
-        "stats": stats, "stats_mkt": stats_mkt, "mercato": mkt, "weekly": weekly, "quant": quant, "corr": corr,
+        "series": {t: [A.r(v, 4) for v in chart[t].tolist()] if t in chart else [] for t in tick + [a["sim"]["ticker"] for a in assets if a.get("sim")]},
+        "stats": stats, "stats_mkt": stats_mkt, "stats_sim": stats_sim, "stats_mkt_sim": stats_mkt_sim,
+        "stats_bm": stats_bm, "stats_mkt_bm": stats_mkt_bm, "mercato": mkt, "weekly": weekly, "quant": quant, "corr": corr,
         "stress_events": STRESS_EVENTS, "stress": stress,
     }
+
+
+def _proxies(fc: dict, px: dict, assets: list, fx) -> dict:
+    """Storico simulato prima del lancio per i fondi giovani. Due tipi di proxy (config.yaml, chiave "proxy"):
+    - isin: un fondo della stessa categoria con storico lungo (da FT);
+    - mix: azionario + monetario, con la quota azionaria stimata sul fondo stesso (beta delle ultime 26
+      settimane contro l'azionario), per i fondi a entrata graduale.
+    Aggiunge a px la sola parte prima del lancio (serie "SIM:<isin>", che finisce il giorno del lancio) e
+    restituisce, per ticker del fondo, la serie completa simulata + vera usata solo per le statistiche simulate."""
+    out = {}
+    for a in assets:
+        src = next((x for x in fc["assets"] if x.get("isin") == a["isin"]), {})
+        pr = src.get("proxy")
+        t = a["ticker"]
+        if not pr or t not in px:
+            continue
+        real = px[t].dropna()
+        launch = real.index.min()
+        try:
+            info = {"nome": pr.get("name", "")}
+            if pr.get("isin"):
+                r = S.ft_history(pr["isin"], start=fc.get("storico_dal", "2005-01-01"))
+                if not r:
+                    continue
+                p = r[0]
+                if r[1] == "USD":
+                    if fx is None:
+                        continue
+                    p = (p / fx.reindex(p.index).ffill()).dropna()
+                info["isin"] = pr["isin"]
+            else:
+                mx = pr["mix"]
+                need = [x for x in (mx["azioni"], mx["monetario"]) if x not in px]
+                ext = S.yahoo_daily(need, start=fc.get("storico_dal", "2005-01-01"), label="Yahoo proxy") if need else {}
+                eq, mo = (px.get(x, ext.get(x)) for x in (mx["azioni"], mx["monetario"]))
+                if eq is None or mo is None:
+                    continue
+                wk = pd.concat([real, eq], axis=1, keys=["f", "e"]).ffill(limit=3).resample("W-FRI").last() \
+                    .pct_change(fill_method=None).dropna().iloc[-26:]
+                if len(wk) < 20 or wk["e"].var() <= 0:
+                    continue
+                w = float(np.clip(round(wk["f"].cov(wk["e"]) / wk["e"].var() / 0.05) * 0.05, 0, 1))
+                d = pd.concat([eq, mo], axis=1, keys=["e", "m"]).sort_index().ffill(limit=5).dropna()
+                rr = d.pct_change().fillna(0)
+                p = (1 + w * rr["e"] + (1 - w) * rr["m"]).cumprod()
+                info["quota_azioni"] = round(w, 2)
+            pre = p[p.index <= launch].dropna()
+            if len(pre) < 60 or launch not in pre.index and pre.index.max() < launch - pd.Timedelta(days=7):
+                continue
+            pre = pre / pre.iloc[-1] * real.iloc[0]  # riscalata: il giorno del lancio vale come il fondo
+            pre = pre[pre.index < launch]
+            key = "SIM:" + a["isin"]
+            px[key] = pd.concat([pre, real.iloc[:1]])
+            out[t] = pd.concat([pre, real]).sort_index()
+            a["sim"] = {"ticker": key, "dal": launch.strftime("%Y-%m-%d"), "inizio": pre.index.min().strftime("%Y-%m-%d"), **info}
+        except Exception:  # noqa: BLE001
+            log.exception("proxy %s", a["isin"])
+    return out
 
 
 def _quant_block(fc: dict, px: dict, assets: list, mkt: dict, weekly: dict, rf=None) -> dict:
