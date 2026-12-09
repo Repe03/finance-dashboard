@@ -610,7 +610,9 @@ def style_analysis(a: pd.Series, factors: dict[str, pd.Series], years: int) -> d
     p = 2 * (1 - st.t.cdf(abs(t[0]), df=len(u) - 1))
     return {"w": {n: r(x, 3) for n, x in zip(names, w) if x >= 0.005}, "r2": r(r2, 3),
             "te_style": r(u.std() * math.sqrt(52)),
-            "alpha_style": r((1 + b[0]) ** 52 - 1), "t_style": r(t[0], 2), "p_style": r(p, 3)}
+            "alpha_style": r((1 + b[0]) ** 52 - 1), "t_style": r(t[0], 2), "p_style": r(p, 3),
+            # periodo effettivamente usato, per dichiararlo nella pagina
+            "dal": df.index.min().strftime("%Y-%m-%d"), "al": df.index.max().strftime("%Y-%m-%d"), "n": int(len(df))}
 
 
 def alpha_stability(a: pd.Series, b: pd.Series, rf: pd.Series | None, skip_year: int = 2022) -> dict | None:

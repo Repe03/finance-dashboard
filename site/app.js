@@ -531,6 +531,27 @@ const QBOX = [
   ["q-fine", "RISCHIO FINE: SOTT'ACQUA E CODE"],
 ];
 
+
+// Dichiara in chiaro come è fatta l'analisi di stile (non sono le partecipazioni dichiarate dal fondo).
+function styleMethod(ST, Q, wl) {
+  const d = x => x ? x.split("-").reverse().join("/") : "";
+  const names = Object.entries(Q.style_names || {}).map(([k, n]) => `${esc(n)} (${esc(k.replace(/\.MI$/, ""))})`);
+  const r2 = ST && isNum(ST.r2) ? Math.max(0, ST.r2) : null;
+  const qual = r2 == null ? "" : r2 >= 0.8 ? "lettura affidabile" : r2 >= 0.5 ? "lettura discreta, da prendere come indicazione" : "lettura debole: il fondo si muove in modo poco riconducibile a questi indici, i pesi vanno presi con cautela";
+  return `<div class="method"><b>Come è fatta questa analisi.</b> ` +
+    `Non sono le partecipazioni dichiarate dal fondo né il portafoglio pubblicato nei documenti. ` +
+    `È un'<b>analisi di stile di Sharpe</b>: si prendono i rendimenti settimanali del fondo (prezzi NAV da Financial Times, completati con gli ultimi giorni da Yahoo Finance) ` +
+    `e si cerca il mix di indici che li riproduce meglio. I pesi sono tutti positivi e sommano a 100%.` +
+    `<ul>` +
+    (names.length ? `<li><b>Indici usati</b> (ETF; quelli in dollari convertiti in euro): ${names.join(", ")}.</li>` : "") +
+    `<li><b>Periodo</b>: ultimi ${wl}` + (ST && ST.dal ? `, dal ${d(ST.dal)} al ${d(ST.al)} (${ST.n} settimane)` : "") + `. Si cambia con la finestra scelta sopra.</li>` +
+    (r2 != null ? `<li><b>Qualità dell'adattamento (R²)</b>: ${pct(r2, 0, false)}, ${qual}.</li>` : "") +
+    `<li><b>Parte non spiegata</b>: è la gestione propria del fondo, cioè la selezione dei titoli al di là dello stile. Il suo rendimento è l'<b>alpha al netto dello stile</b>` +
+    (ST && isNum(ST.alpha_style) ? ` (${pct(ST.alpha_style)} annuo in questo periodo)` : "") + `.</li>` +
+    `<li><b>Aggiornamento</b>: ricalcolata a ogni aggiornamento completo dei dati, circa ogni 12 ore.</li>` +
+    `</ul></div>`;
+}
+
 function quantSections(t, W, wl, S, BM, cash) {
   const O = D.overview, Q = O.quant;
   if (!Q) return `<div class="note">Indicatori quant non ancora calcolati: riavvia la dashboard.</div>`;
@@ -606,8 +627,8 @@ function quantSections(t, W, wl, S, BM, cash) {
         tile("Quota azionaria", pct(eq, 0, false), "somma delle componenti azionarie") +
         tile("R² dello stile", pct(Math.max(0, ST.r2), 0, false), "quanto il mix spiega il fondo") +
         tile("Scostamento dallo stile", pct(ST.te_style, 1, false), "annuo: la parte di vera selezione")) +
-      `<div class="note">Analisi di stile di Sharpe (1992): pesi non negativi che sommano a 100%, indici in euro. Utile per scoprire derive di stile e la vera esposizione agli USA.</div>`;
-  } else body["q-style"] = `<div class="empty">Analisi di stile non disponibile per la finestra di ${wl}.</div>`;
+      styleMethod(ST, Q, wl);
+  } else body["q-style"] = `<div class="empty">Analisi di stile non disponibile per la finestra di ${wl}.</div>` + styleMethod(null, Q, wl);
 
   // 7-8) rischio fine
   body["q-fine"] = isNum(S.ulcer) ? verdict(`Nel periodo di ${wl} il fondo è stato sotto il suo massimo precedente per il <b>${pct(S.underwater, 0, false)}</b> del tempo, con il tratto più lungo di <b>${S.longest_uw_days}</b> giorni di borsa. ` +

@@ -208,6 +208,9 @@ table.t td .tk { color: var(--muted); font-size: 11px; margin-left: 6px; font-fa
 .balance-row .bt { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .balance-row .bt i { display: block; height: 100%; border-radius: 4px; }
 .note { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 14px; }
+.method { font-size: 12.5px; line-height: 1.55; margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--accent); background: rgba(127,127,127,.07); border-radius: 6px; color: var(--text-2); }
+.method ul { margin: 6px 0 0; padding-left: 18px; }
+.method li { margin: 3px 0; }
 ul.lines { margin: 10px 0 0; padding-left: 18px; color: var(--text-2); line-height: 1.6; font-size: 13px; }
 .status-list { font-size: 12px; color: var(--muted); columns: 2; margin-top: 8px; }
 .status-list div { break-inside: avoid; }
