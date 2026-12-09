@@ -1512,16 +1512,17 @@ function renderPortfolio() {
     if (tot > 0) keys().forEach((k) => { state.pf.w[k] = +((state.pf.w[k] || 0) * 100 / tot).toFixed(1); });
     pfDropEmptyCat(); pfList(); pfStale();
   };
-  // stessa quota a ogni categoria presente, poi divisa in parti uguali tra i fondi della categoria
+  // tiene le quote delle categorie come sono (quelle scritte nel riquadro Pesi per categoria)
+  // e dentro ogni categoria divide la quota in parti uguali tra i fondi
   $("#pf-eqcat").onclick = () => {
-    const by = {};
-    keys().forEach((k) => { const c = (O.assets.find((a) => a.ticker === k) || {}).categoria || "Altri"; (by[c] = by[c] || []).push(k); });
-    const q = 100 / Object.keys(by).length;
-    Object.values(by).forEach((ks) => { ks.forEach((k) => { state.pf.w[k] = +(q / ks.length).toFixed(1); }); });
-    // l'arrotondamento al decimale va sul primo fondo, così il totale fa esattamente 100%
-    const ks = keys(), diff = 100 - ks.reduce((a, k) => a + state.pf.w[k], 0);
-    if (ks.length) state.pf.w[ks[0]] = +(state.pf.w[ks[0]] + diff).toFixed(1);
-    pfDropEmptyCat(); pfList(); pfStale();
+    pfSyncCat();
+    const cats = [...new Set(keys().map(pfCatOf))];
+    cats.forEach((c) => {
+      const tc = state.pf.catw[c];
+      keys().filter((k) => pfCatOf(k) === c).forEach((k) => { state.pf.w[k] = 0; });
+      pfFitCat(c, isNum(tc) ? tc : 0);
+    });
+    pfList(); pfStale();
   };
   $("#pf-eq").onclick = () => {
     const n = keys().length;
