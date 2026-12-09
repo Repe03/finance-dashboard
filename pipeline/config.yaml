@@ -48,6 +48,10 @@ fondi:
     # aggiunto da King il 27/11/2026: dividendi globali, tilt value e meno USA
     - { ticker: "", isin: "LU0261951957", name: "Fidelity Global Dividend Plus", categoria: "Azionario satellite",
         benchmark: { ticker: ["VGWD.DE", "VHYL.MI"], name: "Vanguard FTSE All-World High Dividend Yield" } }
+    # aggiunto da King il 09/12/2026 (in analisi): azionario globale difensivo quantitativo, classe E EUR ad accumulazione.
+    # Indice ufficiale MSCI World (già confrontato come "mercato"); come benchmark lo stile minima volatilità
+    - { ticker: "", isin: "LU0229519805", name: "Nordea 1 Global Stable Equity", categoria: "Azionario satellite",
+        benchmark: { ticker: ["MVOL.MI", "IQQ0.DE"], name: "iShares Edge MSCI World Minimum Volatility (indice ufficiale: MSCI World)" } }
     - { ticker: "0P00000SHL.F", isin: "LU1882448407", name: "Amundi Emerging Europe, Middle East & Africa", categoria: "Azionario satellite",
         benchmark: { ticker: "EIMI.MI", name: "iShares Core MSCI EM IMI (manca un ETF EMEA)" } }
     - { ticker: "0P00015LRD.F", isin: "LU1206943596", name: "Fidelity Fast Emerging Markets", categoria: "Azionario satellite",
@@ -73,6 +77,12 @@ fondi:
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
+    # aggiunti da King il 09/12/2026, classe E EUR ad accumulazione, stesso team Nordea (tassi, Henrik Stille).
+    # Indice ufficiale di entrambi: iBoxx € Covered Interest Rate 1Y Duration Hedged, senza ETF: confronto col monetario
+    - { ticker: "", isin: "LU1694214047", name: "Nordea 1 Low Duration European Covered Bond", categoria: "Obbligazionario",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
+    - { ticker: "", isin: "LU1915690918", name: "Nordea 1 Active Rates Opportunities", categoria: "Obbligazionario",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
     # lanciato il 07/02/2023: prima del lancio la dashboard mostra un dato SIMULATO (marcato come tale) con un
     # fondo della stessa categoria, ABS europei a tasso variabile (correlazione mensile 0,85 nel periodo comune)
     - { ticker: "0P0001QEPD.F", isin: "LU2577889384", name: "MSIF Floating Rate ABS (rendimento assoluto)", categoria: "Obbligazionario",
