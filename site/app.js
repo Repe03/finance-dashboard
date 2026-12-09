@@ -354,7 +354,7 @@ function renderMainChart() {
     series.push({ name: simName, type: "line", data: rb ? rebase(sim, base0) : sim, showSymbol: false, z: 3,
       lineStyle: { width: 2, type: "dashed", color: C.muted }, itemStyle: { color: C.muted },
       markLine: { silent: true, symbol: "none", lineStyle: { color: C.muted, type: "dotted" },
-        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo" }, data: [{ xAxis: dal }] } });
+        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo", position: "end", distance: 4 }, data: [{ xAxis: dal }] } });
   }
   if (state.cmp) {
     const bb = rebase(b.filter(([d]) => d >= start));
@@ -391,10 +391,28 @@ function renderMainChart() {
     ? ` Il tratto grigio tratteggiato prima del ${dal} NON è il fondo (non esisteva): è il suo benchmark ${BM.name}.`
     : ` Il tratto grigio tratteggiato prima del ${dal} è SIMULATO (il fondo non esisteva): ricostruito con ${SIM.nome}${isNum(SIM.quota_azioni) ? ` (${Math.round(SIM.quota_azioni * 100)}% azioni)` : ""}.`;
 
+  // legenda in HTML sopra il grafico (come nelle crisi): con i nomi lunghi va a capo da sola invece di coprire le linee.
+  // Un clic su una voce nasconde o rimostra la linea, come faceva la legenda del grafico.
+  // [nome, colore, tratteggio, drawdown che si nasconde insieme alla linea]
+  const leg = rb || sim.length ? [[assetName(state.asset), C.s1, false, many ? `Drawdown ${assetName(state.asset)}` : "Drawdown"],
+    ...(sim.length ? [[simName, C.muted, true, "Drawdown simulato"]] : []),
+    ...(state.cmp ? [[BM.name, C.s2, false, `Drawdown ${BM.name}`]] : []), ...(two ? [[assetName(state.cmpFund), C.s3, false, `Drawdown ${assetName(state.cmpFund)}`]] : [])] : [];
+  const legEl = $("#ov-legend");
+  legEl.innerHTML = leg.map(([n, c, dash, dd]) => `<span class="leg-btn" data-n="${esc(n)}" data-dd="${esc(dd)}" title="Clic per nascondere o mostrare"><i class="leg-line${dash ? " dash" : ""}" style="--c:${c}"></i>${esc(n)}</span>`).join("");
+  legEl.hidden = !leg.length;
+  legEl.onclick = (e) => {
+    const it = e.target.closest(".leg-btn");
+    if (!it) return;
+    it.classList.toggle("off");
+    const ch = chart("ov-chart");
+    ch.dispatchAction({ type: "legendToggleSelect", name: it.dataset.n });
+    if (series.some((x) => x.name === it.dataset.dd)) ch.dispatchAction({ type: "legendToggleSelect", name: it.dataset.dd });
+  };
+
   chart("ov-chart").setOption({
     animation: false,
-    grid: [{ left: 60, right: 18, top: 30, height: "58%" }, { left: 60, right: 18, top: "76%", bottom: 30 }],
-    legend: rb ? { top: 0, right: 10, textStyle: { color: C.text2 }, data: [assetName(state.asset), ...(sim.length ? [simName] : []), ...(state.cmp ? [BM.name] : []), ...(two ? [assetName(state.cmpFund)] : [])] } : { show: false },
+    grid: [{ left: 60, right: 18, top: 22, height: "60%" }, { left: 60, right: 18, top: "76%", bottom: 30 }],
+    legend: { show: false, data: series.map((x) => x.name) },
     tooltip: { ...tooltipBase, trigger: "axis", axisPointer: { type: "cross", label: { backgroundColor: "#1f2b45" } },
       formatter: (ps) => {
         const d = ps[0].axisValue;
@@ -1504,7 +1522,6 @@ function renderGammaCurve() {
 /* ================================================================== PORTAFOGLIO */
 // Tutto calcolato nel browser sui prezzi settimanali (overview.weekly). Pesi salvati nel browser (localStorage).
 const PF_KEY = "fd.pf.current", PF_SAVED = "fd.pf.saved";
-const PF_RENAMED = { "IPGZ.F": "FT:LU0261951957", "FPIF.F": "FT:LU0115773425", "ZJP5.F": "FT:LU0107768136" };
 const pfStore = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente memoria del browser: va bene lo stesso */ } },
@@ -1516,6 +1533,12 @@ const pfMode = (v) => (v === true || v === undefined ? "sim" : v === false ? "no
 state.pf.proxy = pfMode(state.pf.proxy);
 
 function pfAssets() { return D.overview.assets; }
+
+// simbolo del fondo tolto -> ISIN del fondo che ne prende il posto
+// (09/12/2026: Amundi EM Corporate High Yield -> Nordea 1 European Financial Debt; poi tre fondi che passano
+// dal simbolo Yahoo, senza quotazioni utili, ai soli dati FT: stesso fondo, nuovo codice)
+const PF_SOSTITUITI = { "0P0000X3C5.F": "LU0772944731",
+  "IPGZ.F": "LU0261951957", "FPIF.F": "LU0115773425", "ZJP5.F": "LU0107768136" };
 
 function pfExample() {
   const share = { "Azionario core": 0.40, "Azionario satellite": 0.20, "Obbligazionario": 0.30, "Ritorno assoluto": 0.10 };
@@ -1594,9 +1617,11 @@ function renderPortfolio() {
   if (!O?.weekly) { $("#page-portafoglio").innerHTML = `<div class="empty">Mancano i prezzi settimanali: riavvia la dashboard per ricalcolare i dati.</div>`; return; }
   if (!state.pf.w) state.pf.w = {};
   if (!state.pf.catw) state.pf.catw = {};
-  // simboli Yahoo tolti il 09/12/2026 (quotazioni vuote): i portafogli salvati prima puntano ancora a quelli
-  Object.entries(PF_RENAMED).forEach(([o, n]) => {
-    if (o in state.pf.w) { state.pf.w[n] = (state.pf.w[n] || 0) + state.pf.w[o]; delete state.pf.w[o]; }
+  // fondi sostituiti da King: il peso del fondo tolto passa al fondo che lo sostituisce (anche nei portafogli salvati)
+  Object.entries(PF_SOSTITUITI).forEach(([vecchio, isin]) => {
+    if (!(vecchio in state.pf.w) || O.assets.some((a) => a.ticker === vecchio)) return;
+    const nuovo = O.assets.find((a) => a.isin === isin)?.ticker;
+    if (nuovo) state.pf.w[nuovo] = +(((+state.pf.w[nuovo] || 0) + (+state.pf.w[vecchio] || 0)).toFixed(2));
   });
   // tengo solo i fondi che esistono ancora nella lista
   Object.keys(state.pf.w).forEach((k) => { if (!O.assets.some((a) => a.ticker === k)) delete state.pf.w[k]; });

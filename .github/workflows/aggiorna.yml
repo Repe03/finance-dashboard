@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -85,8 +85,23 @@ jobs:
         with:
           path: _sito
 
+      # GitHub a volte non "vede" ancora il pacchetto appena caricato (errore "No artifacts named
+      # github-pages"): aspetto un attimo e, se la pubblicazione fallisce, riprovo una volta.
+      - name: Attendi che il pacchetto sia disponibile
+        run: sleep 20
+
       - name: Pubblica
-        id: deploy
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Attendi prima di riprovare
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 60
+
+      - name: Pubblica (secondo tentativo)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       # GitHub spegne gli orari automatici dopo 60 giorni senza modifiche all'archivio:
