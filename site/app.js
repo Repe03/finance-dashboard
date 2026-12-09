@@ -814,13 +814,17 @@ function renderStress() {
   $("#stress-asset-name").textContent = assetName(state.asset);
   const av = ev.map((e) => O.stress[e.id]?.[state.asset]?.ret ?? null);
   const bv = ev.map((e) => O.stress[e.id]?.[bt]?.ret ?? null);
+  // legenda in HTML sopra il grafico: va a capo da sola con i nomi lunghi e non copre più le barre
+  const ser = [[assetName(state.asset), C.s1], [BM.name, C.s2], ...(cmpOn() ? [[assetName(state.cmpFund), C.s3]] : [])];
+  $("#stress-legend").innerHTML = ser.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("");
+  const narrow = document.getElementById("stress-chart").clientWidth < 560;
   chart("stress-chart").setOption({
     animation: false,
-    grid: { left: 150, right: 50, top: 30, bottom: 20 },
-    legend: { top: 0, right: 0, textStyle: { color: C.text2 }, itemWidth: 12, itemHeight: 12 },
+    grid: { left: 4, right: 46, top: 8, bottom: 4, containLabel: true },
+    legend: { show: false },
     tooltip: { ...tooltipBase, trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v) => (isNum(v) ? pct(v / 100) : "n/d") },
-    xAxis: { ...baseAxis, type: "value", axisLabel: { color: C.muted, formatter: "{value}%" } },
-    yAxis: { type: "category", inverse: true, data: ev.map((e) => e.name), axisLabel: { color: C.text2, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
+    xAxis: { ...baseAxis, type: "value", splitNumber: narrow ? 3 : 5, axisLabel: { color: C.muted, formatter: "{value}%", hideOverlap: true } },
+    yAxis: { type: "category", inverse: true, data: ev.map((e) => e.name), axisLabel: { color: C.text2, fontSize: 11, width: narrow ? 96 : 170, overflow: "break", lineHeight: 13 }, axisLine: { show: false }, axisTick: { show: false } },
     series: [
       { name: assetName(state.asset), type: "bar", data: av.map((v) => (isNum(v) ? +(v * 100).toFixed(1) : null)), itemStyle: { color: C.s1, borderRadius: 4 }, barGap: "20%", barMaxWidth: 12,
         label: { show: true, position: "right", color: C.text2, fontSize: 10, formatter: (p) => (isNum(p.value) ? `${p.value > 0 ? "+" : ""}${p.value}%` : "n/d") } },
