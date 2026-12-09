@@ -221,7 +221,7 @@ const INFO = [
   [/^metrica$/, "Nome della misura confrontata."],
   // ---------------------------------------------------------------- Portafoglio
   [/^portafoglio$/, "I fondi scelti con i loro pesi. Cerca un fondo per aggiungerlo; il peso si modifica nella casella."],
-  [/^parametri$/, "Impostazioni dell'analisi: ribilanciamento, periodo e allungamento dello storico con il benchmark prima del lancio dei fondi più giovani."],
+  [/^parametri$/, "Impostazioni dell'analisi: ribilanciamento (a calendario: mensile, trimestrale, semestrale, annuale; oppure a soglia, quando un fondo si stacca dal suo peso iniziale oltre la soglia), periodo e allungamento dello storico prima del lancio dei fondi più giovani (simulato, benchmark o niente)."],
   [/^risultati/, "Rendimento, rischio e grafico del portafoglio simulato con i pesi scelti."],
   [/^come avrebbe retto le crisi$/, "Rendimento del portafoglio, dei benchmark e dell'azionario globale nelle crisi storiche, con la perdita massima e le settimane per recuperare."],
   [/^correlazione, vif/, "Quanto i fondi del portafoglio sono doppioni l'uno dell'altro e quanto ciascuno pesa sul rischio totale."],

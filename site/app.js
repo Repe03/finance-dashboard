@@ -1503,7 +1503,7 @@ const pfStore = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente memoria del browser: va bene lo stesso */ } },
 };
-state.pf = Object.assign({ w: null, catw: {}, reb: "A", period: "MAX", proxy: "sim", name: "" }, pfStore.get(PF_KEY, {}));
+state.pf = Object.assign({ w: null, catw: {}, reb: "A", soglia: 5, period: "MAX", proxy: "sim", name: "" }, pfStore.get(PF_KEY, {}));
 // prima del lancio: "sim" = simulato su misura dove c'è, poi benchmark; "bm" = solo benchmark; "no" = niente
 // (i portafogli salvati prima avevano true/false)
 const pfMode = (v) => (v === true || v === undefined ? "sim" : v === false ? "no" : v);
@@ -1590,7 +1590,24 @@ function renderPortfolio() {
   if (!state.pf.catw) state.pf.catw = {};
   // tengo solo i fondi che esistono ancora nella lista
   Object.keys(state.pf.w).forEach((k) => { if (!O.assets.some((a) => a.ticker === k)) delete state.pf.w[k]; });
-  seg($("#pf-reb-seg"), [["M", "Mensile"], ["T", "Trimestrale"], ["A", "Annuale"], ["N", "Mai"]], state.pf.reb, (k) => { state.pf.reb = k; pfStale(); });
+  // ribilanciamento: a calendario oppure a soglia (B = quando un fondo si stacca dal peso iniziale oltre la soglia)
+  // soglia in punti percentuali ("abs": 20% -> sotto 15% o sopra 25% con soglia 5) oppure in percentuale del
+  // peso stesso ("rel": 20% -> sotto 16% o sopra 24% con soglia 20)
+  const pfSogliaBox = () => {
+    $("#pf-soglia-box").style.display = state.pf.reb === "B" ? "" : "none";
+    const rel = state.pf.sogliaTipo === "rel", x = state.pf.soglia || 5;
+    seg($("#pf-soglia-tipo"), [["abs", "punti %"], ["rel", "% del peso"]], rel ? "rel" : "abs", (k) => { state.pf.sogliaTipo = k; pfSogliaBox(); pfStale(); });
+    $("#pf-soglia-note").textContent = `Si ribilancia tutto quando un fondo si stacca dal suo peso iniziale oltre la soglia. Esempio: un fondo al 20% fa ribilanciare sotto il ${num(rel ? 20 * (1 - x / 100) : 20 - x, 1)}% o sopra il ${num(rel ? 20 * (1 + x / 100) : 20 + x, 1)}%. Controllo settimanale.`;
+  };
+  seg($("#pf-reb-seg"), [["M", "Mensile"], ["T", "Trimestrale"], ["S", "Semestrale"], ["A", "Annuale"], ["B", "A soglia"], ["N", "Mai"]], state.pf.reb, (k) => { state.pf.reb = k; pfSogliaBox(); pfStale(); });
+  pfSogliaBox();
+  $("#pf-soglia").value = num(state.pf.soglia ?? 5, 1);
+  $("#pf-soglia").onchange = (e) => {
+    const v = parseFloat(String(e.target.value).replace(",", "."));
+    state.pf.soglia = isFinite(v) && v > 0 ? Math.min(v, 50) : 5;
+    e.target.value = num(state.pf.soglia, 1);
+    pfSogliaBox(); pfStale();
+  };
   seg($("#pf-period-seg"), [["MAX", "Tutto"], ["10A", "10 anni"], ["5A", "5 anni"], ["3A", "3 anni"], ["1A", "1 anno"]], state.pf.period, (k) => { state.pf.period = k; pfUpdate(); });
   const pfProxySeg = () => {
     seg($("#pf-proxy-seg"), [["sim", "Simulato"], ["bm", "Benchmark"], ["no", "Niente"]], state.pf.proxy, (k) => { state.pf.proxy = k; pfProxySeg(); pfStale(); });
@@ -1636,7 +1653,7 @@ function renderPortfolio() {
     const n = $("#pf-name").value.trim();
     if (!n) { $("#pf-name").focus(); return; }
     const all = pfStore.get(PF_SAVED, {});
-    all[n] = { w: state.pf.w, catw: state.pf.catw, reb: state.pf.reb, proxy: state.pf.proxy, cap: state.pf.cap || 0 };
+    all[n] = { w: state.pf.w, catw: state.pf.catw, reb: state.pf.reb, soglia: state.pf.soglia, sogliaTipo: state.pf.sogliaTipo || "abs", proxy: state.pf.proxy, cap: state.pf.cap || 0 };
     pfStore.set(PF_SAVED, all);
     state.pf.name = n;
     pfSavedList(); pfSaveCurrent();
@@ -1652,7 +1669,7 @@ function renderPortfolio() {
   $("#pf-saved").onchange = (e) => {
     const p = pfStore.get(PF_SAVED, {})[e.target.value];
     if (!p) return;
-    Object.assign(state.pf, { w: { ...p.w }, catw: { ...(p.catw || {}) }, reb: p.reb || "A", proxy: pfMode(p.proxy), cap: p.cap || 0, name: e.target.value });
+    Object.assign(state.pf, { w: { ...p.w }, catw: { ...(p.catw || {}) }, reb: p.reb || "A", soglia: p.soglia || 5, sogliaTipo: p.sogliaTipo || "abs", proxy: pfMode(p.proxy), cap: p.cap || 0, name: e.target.value });
     renderPortfolio();
   };
   // ricerca fondi
@@ -1838,11 +1855,12 @@ function pfSeries(t, proxy) {
 }
 
 function pfRebal(d0, d1, reb) {
-  if (reb === "N") return false;
+  if (reb === "N" || reb === "B") return false;
   const m0 = +d0.slice(5, 7), m1 = +d1.slice(5, 7);
   if (m0 === m1) return false;
   if (reb === "M") return true;
   if (reb === "T") return Math.floor((m0 - 1) / 3) !== Math.floor((m1 - 1) / 3);
+  if (reb === "S") return Math.floor((m0 - 1) / 6) !== Math.floor((m1 - 1) / 6);
   return d0.slice(0, 4) !== d1.slice(0, 4);
 }
 
@@ -1857,7 +1875,13 @@ function pfSimulate(series, w, start, reb) {
     let v = 0;
     for (let i = 0; i < series.length; i++) v += units[i] * series[i][t];
     nav[t] = v;
-    if (pfRebal(dates[t], dates[t + 1] || dates[t], reb)) units = series.map((s, i) => (w[i] * v) / s[t]);
+    let go = pfRebal(dates[t], dates[t + 1] || dates[t], reb);
+    // a soglia: controllo settimanale dello scostamento di ogni fondo dal suo peso obiettivo (in punti %)
+    if (reb === "B" && v > 0) {
+      const th = (state.pf.soglia || 5) / 100, rel = state.pf.sogliaTipo === "rel";
+      go = series.some((s, i) => Math.abs((units[i] * s[t]) / v - w[i]) > (rel ? th * w[i] : th));
+    }
+    if (go) { units = series.map((s, i) => (w[i] * v) / s[t]); (nav.rebAt = nav.rebAt || []).push(t); }
   }
   return nav;
 }
@@ -2061,7 +2085,10 @@ function pfUpdate() {
     (late.length ? ` · prima del lancio, al posto di ${late.map((a) => esc(a.name)).join(", ")} c'è il suo benchmark (fino al ${dates[P.realAll]})` : "") +
     (lateSim.length ? ` · <span class="warn">dato simulato</span> prima del lancio di ${lateSim.map((a) => `${esc(a.name)} (fino al ${esc(simOf(a.ticker).dal)}, con ${simLabel(simOf(a.ticker))})`).join(", ")}` : "") +
     (state.pf.proxy !== "no" ? "" : " · senza allungamento: il periodo parte dal fondo più giovane");
-  $("#pf-period-sub").textContent = i0 > P.start || state.pf.period === "MAX" ? `${dates[i0]} → ${dates[i1]}` : `storico più corto del periodo: dal ${dates[i0]}`;
+  const nReb = (P.nav.rebAt || []).filter((k) => k >= i0 && k <= i1).length;
+  const yrsP = (new Date(dates[i1]) - new Date(dates[i0])) / 3.15576e10;
+  $("#pf-period-sub").textContent = (i0 > P.start || state.pf.period === "MAX" ? `${dates[i0]} → ${dates[i1]}` : `storico più corto del periodo: dal ${dates[i0]}`) +
+    (state.pf.reb !== "N" ? ` · ${nReb} ribilanciamenti${yrsP > 0.5 ? ` (${num(nReb / yrsP, 1)} l'anno)` : ""}${state.pf.reb === "B" ? `, soglia ${num(state.pf.soglia || 5, 1)} ${state.pf.sogliaTipo === "rel" ? "% del peso" : "punti"}` : ""}` : "");
 
   const S = pfMetrics(P.nav, i0, i1, P.mnav, P.bnav);
   if (!S) { $("#pf-kpi").innerHTML = `<div class="empty">Periodo troppo corto.</div>`; return; }
