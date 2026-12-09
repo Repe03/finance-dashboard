@@ -142,6 +142,7 @@ function renderOverview() {
   cmpPicker();
   seg($("#stats-win-seg"), [["1A", "1 anno"], ["3A", "3 anni"], ["5A", "5 anni"], ["10A", "10 anni"]], state.statsWin, (k) => { state.statsWin = k; renderStats(); });
   renderOverviewAsset();
+  renderExtSeg();
   renderStats();
 }
 
@@ -178,7 +179,22 @@ function benchOf(t) {
   return (O.assets.find((a) => a.ticker === t) || {}).bench || O.benchmark;
 }
 
+// selettore "prima del lancio", visibile solo per i fondi giovani
+function renderExtSeg() {
+  const t = state.asset, m = extMode(t), box = $("#ext-box");
+  if (!box) return;
+  box.style.display = m ? "flex" : "none";
+  if (!m) return;
+  const opts = [...(simOf(t) ? [["sim", "Simulato"]] : []), ["bm", "Benchmark"], ["no", "Niente"]];
+  seg($("#ext-seg"), opts, m, (k) => {
+    state.ext = k;
+    try { localStorage.setItem("fd.ext", k); } catch (e) { /* va bene lo stesso */ }
+    renderMainChart(); renderStats();
+  });
+}
+
 function renderOverviewAsset() {
+  renderExtSeg();
   renderKpi();
   renderMainChart();
   renderProfilo();
@@ -241,6 +257,24 @@ function assetName(t) {
 
 // fondi giovani: storico simulato prima del lancio (serie "SIM:<isin>", mai mescolata a quella vera)
 function simOf(t) { return (D.overview.assets || []).find((a) => a.ticker === t)?.sim || null; }
+// fondi giovani: come allungare prima del lancio, scelto da King ("sim" proxy su misura, "bm" benchmark, "no" niente)
+state.ext = (() => { try { return localStorage.getItem("fd.ext") || "sim"; } catch (e) { return "sim"; } })();
+function extMode(t) {
+  const A = (D.overview.assets || []).find((a) => a.ticker === t);
+  if (!A?.lancio && !A?.sim) return null;
+  if (state.ext === "sim" && !A.sim) return "bm";
+  return state.ext;
+}
+function extStats(w, t, mkt = false) {
+  const m = extMode(t), O = D.overview;
+  if (m === "sim") return (mkt ? O.stats_mkt_sim : O.stats_sim)?.[w]?.[t] || null;
+  if (m === "bm") return (mkt ? O.stats_mkt_bm : O.stats_bm)?.[w]?.[t] || null;
+  return null;
+}
+function extLabel(t) {
+  return extMode(t) === "sim" ? simLabel(simOf(t)) : `il suo benchmark ${esc(benchOf(t).name)}`;
+}
+function extDal(t) { const A = (D.overview.assets || []).find((a) => a.ticker === t) || {}; return A.lancio || A.sim?.dal || ""; }
 function simLabel(sim) {
   if (!sim) return "";
   return `${esc(sim.nome)}${isNum(sim.quota_azioni) ? ` (${Math.round(sim.quota_azioni * 100)}% azioni)` : ""}`;
@@ -298,9 +332,14 @@ function renderMainChart() {
   const BM = benchOf(state.asset);
   const b = sliceSeries(BM.ticker);
   // parte SIMULATA prima del lancio: linea grigia tratteggiata, separata da quella vera
-  const SIM = simOf(state.asset);
-  const sim = SIM && D.overview.series[SIM.ticker] ? sliceSeries(SIM.ticker).filter(([d]) => d <= SIM.dal) : [];
-  const simName = "Simulato, prima del lancio";
+  const EM = extMode(state.asset), SIM = simOf(state.asset), dal = extDal(state.asset);
+  let sim = [];
+  if (EM === "sim" && SIM && D.overview.series[SIM.ticker]) sim = sliceSeries(SIM.ticker).filter(([d]) => d <= SIM.dal);
+  if (EM === "bm" && a.length) {  // benchmark riscalato al primo valore del fondo
+    const bb = b.filter(([d]) => d <= a[0][0]);
+    if (bb.length > 1) { const k = a[0][1] / bb[bb.length - 1][1]; sim = [...bb.slice(0, -1).map(([d, v]) => [d, v * k]), a[0]]; }
+  }
+  const simName = EM === "bm" ? "Benchmark, prima del lancio" : "Simulato, prima del lancio";
   const start = sim.length ? sim[0][0] : a[0][0], end = a[a.length - 1][0];
   const rebase = (s, b0 = s[0][1]) => s.map(([d, v]) => [d, (v / b0) * 100]);
   const two = cmpOn();
@@ -315,7 +354,7 @@ function renderMainChart() {
     series.push({ name: simName, type: "line", data: rb ? rebase(sim, base0) : sim, showSymbol: false, z: 3,
       lineStyle: { width: 2, type: "dashed", color: C.muted }, itemStyle: { color: C.muted },
       markLine: { silent: true, symbol: "none", lineStyle: { color: C.muted, type: "dotted" },
-        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo" }, data: [{ xAxis: SIM.dal }] } });
+        label: { color: C.muted, fontSize: 11, formatter: "lancio del fondo" }, data: [{ xAxis: dal }] } });
   }
   if (state.cmp) {
     const bb = rebase(b.filter(([d]) => d >= start));
@@ -348,7 +387,9 @@ function renderMainChart() {
     : state.cmp
     ? `${assetName(state.asset)} e ${BM.name}, ribasati a 100 all'inizio del periodo. Sotto: drawdown dal massimo del periodo di entrambi.`
     : `Prezzo di ${assetName(state.asset)} (dividendi reinvestiti dove disponibili). Sotto: drawdown dal massimo del periodo.`;
-  if (sim.length) $("#ov-chart-sub").textContent += ` Il tratto grigio tratteggiato prima del ${SIM.dal} è SIMULATO (il fondo non esisteva): ricostruito con ${SIM.nome}${isNum(SIM.quota_azioni) ? ` (${Math.round(SIM.quota_azioni * 100)}% azioni)` : ""}.`;
+  if (sim.length) $("#ov-chart-sub").textContent += EM === "bm"
+    ? ` Il tratto grigio tratteggiato prima del ${dal} NON è il fondo (non esisteva): è il suo benchmark ${BM.name}.`
+    : ` Il tratto grigio tratteggiato prima del ${dal} è SIMULATO (il fondo non esisteva): ricostruito con ${SIM.nome}${isNum(SIM.quota_azioni) ? ` (${Math.round(SIM.quota_azioni * 100)}% azioni)` : ""}.`;
 
   chart("ov-chart").setOption({
     animation: false,
@@ -358,7 +399,7 @@ function renderMainChart() {
       formatter: (ps) => {
         const d = ps[0].axisValue;
         return `<b>${d}</b><br>` + ps.map((p) =>
-          `${p.marker}${p.seriesName}: <b>${p.seriesName.startsWith("Drawdown") ? p.value[1].toFixed(1) + "%" : num(p.value[1], 2)}</b>${/simulato|Simulato/.test(p.seriesName) ? " <i>(simulato)</i>" : ""}`).join("<br>");
+          `${p.marker}${p.seriesName}: <b>${p.seriesName.startsWith("Drawdown") ? p.value[1].toFixed(1) + "%" : num(p.value[1], 2)}</b>${/prima del lancio|simulato/.test(p.seriesName) ? " <i>(non è il fondo)</i>" : ""}`).join("<br>");
       } },
     axisPointer: { link: [{ xAxisIndex: "all" }] },
     xAxis: [{ ...baseAxis, type: "time", gridIndex: 0, axisLabel: { show: false }, splitLine: { show: false } },
@@ -481,25 +522,25 @@ function renderStats() {
   const BM = benchOf(t);
   const W = state.statsWin, wl = W.replace("A", " anni").replace("1 anni", "1 anno");
   // finestre che il dato vero non copre: statistiche "in parte simulate", sempre dichiarate come tali
-  const SIM = simOf(t);
-  const Sreal = O.stats[W]?.[t], Ssim = Sreal ? null : O.stats_sim?.[W]?.[t];
+  const EM = extMode(t), dal = extDal(t);
+  const Sreal = O.stats[W]?.[t], Ssim = Sreal ? null : extStats(W, t);
   const S = Sreal || Ssim;
   const miss = (O.missing || []).map((m) => `${m.name} (${m.isin})`).join(", ");
   $("#stats-sub").innerHTML = `${esc(A.name || t)}${A.isin ? ` · ${esc(A.isin)}` : ""}${A.categoria ? ` · ${esc(A.categoria)}` : ""} · benchmark <b>${esc(BM.name)}</b>${A.fonte ? ` · dati ${esc(A.fonte)}` : ""}${miss ? `<br><span style="color:var(--muted)">Senza dati: ${esc(miss)}.</span>` : ""}`;
 
   // 1) rendimento annuo per periodo, fondo contro benchmark
   const rows = ["1A", "3A", "5A", "10A"].map((w) => {
-    const xs = O.stats[w]?.[t] ? null : O.stats_sim?.[w]?.[t];
+    const xs = O.stats[w]?.[t] ? null : extStats(w, t);
     const x = O.stats[w]?.[t] || xs;
     // sul dato simulato l'extra rendimento misurerebbe il proxy, non il gestore: non lo mostro
     const ex = !xs && x && isNum(x.cagr) && isNum(x.cagr_bench) ? x.cagr - x.cagr_bench : null;
-    return `<tr class="${w === W ? "sel" : ""}${xs ? " sim" : ""}"><td>${w.replace("A", " anni").replace("1 anni", "1 anno")}${xs ? ` <span class="sim-tag" title="${num(xs.anni_sim, 1)} anni su ${w.replace("A", "")} prima del lancio, ricostruiti con ${esc(SIM?.nome || "")}">simulato ${num(xs.anni_sim, 1)} a</span>` : ""}</td>
+    return `<tr class="${w === W ? "sel" : ""}${xs ? " sim" : ""}"><td>${w.replace("A", " anni").replace("1 anni", "1 anno")}${xs ? ` <span class="sim-tag" title="${num(xs.anni_sim, 1)} anni su ${w.replace("A", "")} prima del lancio, ricostruiti con ${EM === "bm" ? "il benchmark" : "il proxy simulato"}">${EM === "bm" ? "benchmark" : "simulato"} ${num(xs.anni_sim, 1)} a</span>` : ""}</td>
       <td class="n ${cls(x?.cagr)}">${x ? pct(x.cagr) : "—"}</td><td class="n ${cls(x?.cagr_bench)}">${x ? pct(x.cagr_bench) : "—"}</td>
       <td class="n">${isNum(ex) ? `<span class="cell-heat" style="background:${heat(ex, 0.06)}">${pct(ex)}</span>` : "—"}</td></tr>`;
   }).join("");
   const retTable = `<table class="t" style="min-width:0"><thead><tr><th>Periodo</th><th>Fondo</th><th>Benchmark</th><th>Extra</th></tr></thead><tbody>${rows}</tbody></table>` +
-    (SIM ? `<div class="note">Il fondo esiste dal ${esc(SIM.dal)}. Le righe <span class="sim-tag">simulato</span> usano prima di quella data ${simLabel(SIM)}: non sono rendimenti reali del fondo.</div>` : "");
-  const simBox = Ssim ? `<div class="sim-note"><b>Dato in parte SIMULATO.</b> Di questi ${wl}, i primi <b>${num(Ssim.anni_sim, 1)} anni</b> sono prima del lancio del fondo (${esc(SIM?.dal || "")}) e sono ricostruiti con ${simLabel(SIM)}. Gli ultimi ${num(+W.replace("A", "") - Ssim.anni_sim, 1)} anni sono il fondo vero. Usalo come stima del comportamento, non come risultato del fondo.</div>` : "";
+    (EM ? `<div class="note">Il fondo esiste dal ${esc(dal)}. ${EM === "no" ? "Le finestre più lunghe della sua storia restano vuote (scelta \"Niente\" in Andamento)." : `Le righe <span class="sim-tag">${EM === "bm" ? "benchmark" : "simulato"}</span> usano prima di quella data ${extLabel(t)}: non sono rendimenti reali del fondo.`}</div>` : "");
+  const simBox = Ssim ? `<div class="sim-note"><b>Dato in parte SIMULATO.</b> Di questi ${wl}, i primi <b>${num(Ssim.anni_sim, 1)} anni</b> sono prima del lancio del fondo (${esc(dal)}) e sono ricostruiti con ${extLabel(t)}. Gli ultimi ${num(+W.replace("A", "") - Ssim.anni_sim, 1)} anni sono il fondo vero. Usalo come stima del comportamento, non come risultato del fondo. Puoi cambiare il metodo in Andamento, "Prima del lancio".</div>` : "";
 
   if (!S) {
     $("#fund-card").innerHTML = `<div class="grid g2"><div>${retTable}</div><div class="empty">Storico insufficiente per la finestra di ${wl}: scegli un periodo più corto.</div></div>`;
@@ -512,7 +553,7 @@ function renderStats() {
   // benchmark monetario (ritorno assoluto, macro): cattura e beta contro il monetario non hanno senso,
   // si misurano contro l'azionario globale
   const MK = O.mercato || {};
-  const M = Ssim ? O.stats_mkt_sim?.[W]?.[t] : O.stats_mkt?.[W]?.[t];
+  const M = Ssim ? extStats(W, t, true) : O.stats_mkt?.[W]?.[t];
   const cash = isCash(BM.ticker);
   const mktGroup = M && MK.ticker !== BM.ticker ? group(`Rispetto all'azionario globale (${esc(MK.name)})${cash ? "" : " · decorrelazione"}`,
       tile("Correlazione", num(M.corr), "con l'azionario globale, settimanale; più vicina a 0 = meno legato") +
@@ -1462,7 +1503,11 @@ const pfStore = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente memoria del browser: va bene lo stesso */ } },
 };
-state.pf = Object.assign({ w: null, catw: {}, reb: "A", period: "MAX", proxy: true, name: "" }, pfStore.get(PF_KEY, {}));
+state.pf = Object.assign({ w: null, catw: {}, reb: "A", period: "MAX", proxy: "sim", name: "" }, pfStore.get(PF_KEY, {}));
+// prima del lancio: "sim" = simulato su misura dove c'è, poi benchmark; "bm" = solo benchmark; "no" = niente
+// (i portafogli salvati prima avevano true/false)
+const pfMode = (v) => (v === true || v === undefined ? "sim" : v === false ? "no" : v);
+state.pf.proxy = pfMode(state.pf.proxy);
 
 function pfAssets() { return D.overview.assets; }
 
@@ -1547,7 +1592,12 @@ function renderPortfolio() {
   Object.keys(state.pf.w).forEach((k) => { if (!O.assets.some((a) => a.ticker === k)) delete state.pf.w[k]; });
   seg($("#pf-reb-seg"), [["M", "Mensile"], ["T", "Trimestrale"], ["A", "Annuale"], ["N", "Mai"]], state.pf.reb, (k) => { state.pf.reb = k; pfStale(); });
   seg($("#pf-period-seg"), [["MAX", "Tutto"], ["10A", "10 anni"], ["5A", "5 anni"], ["3A", "3 anni"], ["1A", "1 anno"]], state.pf.period, (k) => { state.pf.period = k; pfUpdate(); });
-  $("#pf-proxy").checked = !!state.pf.proxy;
+  const pfProxySeg = () => {
+    seg($("#pf-proxy-seg"), [["sim", "Simulato"], ["bm", "Benchmark"], ["no", "Niente"]], state.pf.proxy, (k) => { state.pf.proxy = k; pfProxySeg(); pfStale(); });
+    $("#pf-proxy-note").textContent = { sim: "Dove c'è, lo storico simulato del fondo (marcato come tale); più indietro, il suo ETF benchmark.",
+      bm: "Il suo ETF benchmark: permette di vedere anche le crisi più vecchie.", no: "Nessun allungamento: il periodo parte dal fondo più giovane." }[state.pf.proxy] || "";
+  };
+  pfProxySeg();
   $("#pf-cap").value = state.pf.cap > 0 ? pfEur(state.pf.cap) : "";
   $("#pf-cap").onchange = (e) => {
     const v = pfParseEur(e.target.value);
@@ -1555,7 +1605,6 @@ function renderPortfolio() {
     e.target.value = state.pf.cap ? pfEur(state.pf.cap) : "";
     pfSaveCurrent(); pfList();
   };
-  $("#pf-proxy").onchange = (e) => { state.pf.proxy = e.target.checked; pfStale(); };
   $("#pf-name").value = state.pf.name || "";
   const keys = () => Object.keys(state.pf.w);
   $("#pf-norm").onclick = () => {
@@ -1603,7 +1652,7 @@ function renderPortfolio() {
   $("#pf-saved").onchange = (e) => {
     const p = pfStore.get(PF_SAVED, {})[e.target.value];
     if (!p) return;
-    Object.assign(state.pf, { w: { ...p.w }, catw: { ...(p.catw || {}) }, reb: p.reb || "A", proxy: p.proxy !== false, cap: p.cap || 0, name: e.target.value });
+    Object.assign(state.pf, { w: { ...p.w }, catw: { ...(p.catw || {}) }, reb: p.reb || "A", proxy: pfMode(p.proxy), cap: p.cap || 0, name: e.target.value });
     renderPortfolio();
   };
   // ricerca fondi
@@ -1772,14 +1821,14 @@ function pfSeries(t, proxy) {
   let f = s.findIndex(isNum);
   const real = f;
   let simFrom = null;
-  if (proxy && f > 0) {
+  if (proxy && proxy !== "no" && f > 0) {
     const ext = (b) => {
       for (let k = f - 1; k >= 0; k--) {
         if (isNum(b[k]) && isNum(b[k + 1]) && b[k + 1] > 0) { s[k] = s[k + 1] * b[k] / b[k + 1]; f = k; } else break;
       }
     };
     const SIM = simOf(t), sp = SIM && W.p[SIM.ticker];
-    if (sp) { ext(sp); if (f < real) simFrom = f; }
+    if (sp && proxy !== "bm") { ext(sp); if (f < real) simFrom = f; }
     const bt = benchOf(t).ticker, b = W.p[bt];
     if (b && bt !== t) ext(b);
   }
@@ -2011,7 +2060,7 @@ function pfUpdate() {
   $("#pf-sub").innerHTML = `${P.A.length} fondi · dati comuni dal <b>${dates[P.start]}</b>` +
     (late.length ? ` · prima del lancio, al posto di ${late.map((a) => esc(a.name)).join(", ")} c'è il suo benchmark (fino al ${dates[P.realAll]})` : "") +
     (lateSim.length ? ` · <span class="warn">dato simulato</span> prima del lancio di ${lateSim.map((a) => `${esc(a.name)} (fino al ${esc(simOf(a.ticker).dal)}, con ${simLabel(simOf(a.ticker))})`).join(", ")}` : "") +
-    (state.pf.proxy ? "" : " · senza allungamento: il periodo parte dal fondo più giovane");
+    (state.pf.proxy !== "no" ? "" : " · senza allungamento: il periodo parte dal fondo più giovane");
   $("#pf-period-sub").textContent = i0 > P.start || state.pf.period === "MAX" ? `${dates[i0]} → ${dates[i1]}` : `storico più corto del periodo: dal ${dates[i0]}`;
 
   const S = pfMetrics(P.nav, i0, i1, P.mnav, P.bnav);
@@ -2061,7 +2110,7 @@ function pfChart(P, i0, i1) {
     ...(state.pf.showB ? [{ name: "Stessi pesi sugli ETF benchmark", type: "line", data: line(P.bnav, P.nav), showSymbol: false, lineStyle: { width: 1.5, color: colB }, itemStyle: { color: colB } }] : []),
     ...(state.pf.showM ? [{ name: mName, type: "line", data: line(P.mnav, P.nav), showSymbol: false, lineStyle: { width: 1.2, color: colM, type: "dashed" }, itemStyle: { color: colM } }] : []),
   ];
-  if (state.pf.proxy && P.realAll > i0) {
+  if (state.pf.proxy !== "no" && P.realAll > i0) {
     series[0].markArea = { silent: true, itemStyle: { color: "rgba(250,178,25,.07)" }, label: { color: C.muted, fontSize: 11, position: "insideTop" },
       data: [[{ name: "in parte stimato (benchmark o dato simulato)", xAxis: dates[i0] }, { xAxis: dates[P.realAll] }]] };
   }

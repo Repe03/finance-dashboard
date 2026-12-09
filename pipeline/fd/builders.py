@@ -299,25 +299,40 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
     for w, yrs in WINDOWS.items():
         stats_mkt[w] = {a["ticker"]: (A.window_stats(px[a["ticker"]], px[mt], rf, yrs) if mt in px else None) for a in assets}
 
-    # statistiche "in parte simulate": solo per le finestre che il dato vero non copre
-    stats_sim, stats_mkt_sim = {}, {}
+    # statistiche allungate prima del lancio, solo per le finestre che il dato vero non copre (al massimo 5 anni:
+    # oltre, il dato sarebbe quasi tutto ricostruito). Due versioni, scelte da King nella pagina:
+    # "sim" = proxy su misura (config.yaml, chiave proxy), "bm" = rendimenti del suo ETF benchmark
+    def _ext_bench(t, bt):
+        real = px[t].dropna()
+        b = px[bt].dropna()
+        pre = b[b.index <= real.index.min()]
+        if len(pre) < 60:
+            return None
+        pre = pre / pre.iloc[-1] * real.iloc[0]
+        return pd.concat([pre[pre.index < real.index.min()], real]).sort_index()
+
+    stats_sim, stats_mkt_sim, stats_bm, stats_mkt_bm = {}, {}, {}, {}
     for w, yrs in WINDOWS.items():
-        stats_sim[w], stats_mkt_sim[w] = {}, {}
+        stats_sim[w], stats_mkt_sim[w], stats_bm[w], stats_mkt_bm[w] = {}, {}, {}, {}
         for a in assets:
-            t, full = a["ticker"], sims.get(a["ticker"])
-            # al massimo 5 anni: oltre, il dato sarebbe quasi tutto simulato
-            if full is None or yrs > 5 or stats[w].get(t) is not None:
+            t, bt = a["ticker"], a["bench"]["ticker"]
+            if yrs > 5 or stats[w].get(t) is not None or t not in px or bt not in px or bt == t:
                 continue
-            bt = a["bench"]["ticker"]
             launch = px[t].index.min()
-            x = A.window_stats(full, px[bt], rf, yrs) if bt in px else None
-            if x is None:
-                continue
-            start = min(full.index.max(), px[bt].index.max()) - pd.DateOffset(years=yrs)
-            x["anni_sim"] = round((launch - start).days / 365.25, 1)
-            stats_sim[w][t] = x
-            if mt in px:
-                stats_mkt_sim[w][t] = A.window_stats(full, px[mt], rf, yrs)
+            for full, st, sm in ((sims.get(t), stats_sim, stats_mkt_sim), (_ext_bench(t, bt), stats_bm, stats_mkt_bm)):
+                if full is None:
+                    continue
+                x = A.window_stats(full, px[bt], rf, yrs)
+                if x is None:
+                    continue
+                start = min(full.index.max(), px[bt].index.max()) - pd.DateOffset(years=yrs)
+                x["anni_sim"] = round((launch - start).days / 365.25, 1)
+                st[w][t] = x
+                if mt in px:
+                    sm[w][t] = A.window_stats(full, px[mt], rf, yrs)
+    for a in assets:  # data di lancio dei fondi giovani, per il selettore della pagina
+        if any(a["ticker"] in stats_bm[w] or a["ticker"] in stats_sim[w] for w in WINDOWS):
+            a["lancio"] = px[a["ticker"]].index.min().strftime("%Y-%m-%d")
 
     # prezzi settimanali di fondi, benchmark e mercato per la pagina Portafoglio (calcoli nel browser)
     wk = allp.resample("W-FRI").last().ffill(limit=2)
@@ -351,7 +366,8 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
         "bench_names": {a["bench"]["ticker"]: a["bench"]["name"] for a in assets},
         "dates": [d.strftime("%Y-%m-%d") for d in chart.index],
         "series": {t: [A.r(v, 4) for v in chart[t].tolist()] if t in chart else [] for t in tick + [a["sim"]["ticker"] for a in assets if a.get("sim")]},
-        "stats": stats, "stats_mkt": stats_mkt, "stats_sim": stats_sim, "stats_mkt_sim": stats_mkt_sim, "mercato": mkt, "weekly": weekly, "quant": quant, "corr": corr,
+        "stats": stats, "stats_mkt": stats_mkt, "stats_sim": stats_sim, "stats_mkt_sim": stats_mkt_sim,
+        "stats_bm": stats_bm, "stats_mkt_bm": stats_mkt_bm, "mercato": mkt, "weekly": weekly, "quant": quant, "corr": corr,
         "stress_events": STRESS_EVENTS, "stress": stress,
     }
 
