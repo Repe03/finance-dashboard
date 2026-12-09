@@ -544,7 +544,7 @@ function renderStats() {
   const Sreal = O.stats[W]?.[t], Ssim = Sreal ? null : extStats(W, t);
   const S = Sreal || Ssim;
   const miss = (O.missing || []).map((m) => `${m.name} (${m.isin})`).join(", ");
-  $("#stats-sub").innerHTML = `${esc(A.name || t)}${A.isin ? ` · ${esc(A.isin)}` : ""}${A.categoria ? ` · ${esc(A.categoria)}` : ""} · benchmark <b>${esc(BM.name)}</b>${A.fonte ? ` · dati ${esc(A.fonte)}` : ""}${miss ? `<br><span style="color:var(--muted)">Senza dati: ${esc(miss)}.</span>` : ""}`;
+  $("#stats-sub").innerHTML = `${esc(A.name || t)}${A.isin ? ` · ${esc(A.isin)}` : ""}${A.categoria ? ` · ${esc(A.categoria)}` : ""}${A.classe ? ` · <b>${esc(classeTxt(A))}</b>` : ""} · benchmark <b>${esc(BM.name)}</b>${A.fonte ? ` · dati ${esc(A.fonte)}` : ""}${A.classe?.nota ? `<br><span style="color:var(--warn)">⚠ ${esc(A.classe.nota)}</span>` : ""}${miss ? `<br><span style="color:var(--muted)">Senza dati: ${esc(miss)}.</span>` : ""}`;
 
   // 1) rendimento annuo per periodo, fondo contro benchmark
   const rows = ["1A", "3A", "5A", "10A"].map((w) => {
@@ -1781,6 +1781,14 @@ function pfFirst(t) {
   return i < 0 ? null : W.dates[i];
 }
 
+// accumulazione o distribuzione (con la frequenza della cedola), da fondi.classi in config.yaml
+function classeTxt(a) {
+  const c = a.classe || {};
+  if (c.tipo === "Acc") return "Accumulazione";
+  if (c.tipo === "Dis") return "Distribuzione" + (c.cedola ? ` (cedola ${c.cedola})` : "");
+  return c.tipo || "";
+}
+
 // schede dei fondi scelti, come in SmartSimulation
 function pfList() {
   const O = D.overview;
@@ -1796,7 +1804,8 @@ function pfList() {
       return `<div class="ss-card">
         <div class="ss-idx" style="color:${col}">${i + 1}</div>
         <div style="min-width:0"><div class="ss-name"><b title="${esc(a.name)}">${esc(a.name)}</b><span class="ss-badge" style="color:${cc};border-color:${cc}">${esc(a.categoria || "")}</span></div>
-          <div class="ss-meta">${esc(a.isin || "")}${f ? ` · dati dal ${f.slice(0, 4)}` : ""} · bench ${esc(a.bench?.name || "")}</div></div>
+          <div class="ss-meta">${esc(a.isin || "")}${a.classe ? ` · <b>${esc(classeTxt(a))}</b>` : ""}${f ? ` · dati dal ${f.slice(0, 4)}` : ""} · bench ${esc(a.bench?.name || "")}</div>
+          ${a.classe?.nota ? `<div class="ss-meta" style="color:var(--warn)" title="${esc(a.classe.nota)}">⚠ Valore quota senza cedole: rendimenti sottostimati</div>` : ""}</div>
         <div class="ss-wgrp"><label class="ss-w">Peso % <input class="ss-in" type="number" min="0" max="100" step="0.5" data-t="${esc(k)}" value="${state.pf.w[k] || 0}"></label>
           ${state.pf.cap > 0 ? `<label class="ss-w">Importo € <input class="ss-in ss-eur" type="text" inputmode="numeric" data-e="${esc(k)}" value="${pfEur((state.pf.w[k] || 0) / 100 * state.pf.cap)}"></label>` : ""}</div>
         <button class="ss-x" data-x="${esc(k)}" title="Togli dal portafoglio">✕</button>

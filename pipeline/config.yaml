@@ -122,6 +122,46 @@ fondi:
     - { ticker: "", isin: "LU0107768136", name: "Schroder ISF Inflation Plus (anti inflazione)", categoria: "Ritorno assoluto",
         benchmark: { ticker: ["IBCI.MI", "IBCI.AS"], name: "iShares € Inflation Linked Govt Bond" } }
   storico_dal: "2005-01-01"
+  # Tipo di classe di ogni fondo, per ISIN (verificato il 09/12/2026 sul Financial Times, campo "Income treatment",
+  # e sul nome ufficiale della classe; per le classi a distribuzione anche sui documenti della casa).
+  # tipo: "Acc" = accumulazione (i proventi restano nel fondo), "Dis" = distribuzione (paga una cedola).
+  # cedola: frequenza della cedola, solo per "Dis" (es. "trimestrale"). nota: avviso mostrato accanto nella dashboard,
+  # per esempio che il valore quota del FT non include le cedole e quindi i rendimenti sono sottostimati.
+  # Le classi non presenti qui non mostrano il dato: aggiungere una riga per ogni fondo nuovo.
+  classi:
+    "LU1883833789": { tipo: "Acc" }   # Amundi Global Equity F EUR (C)
+    "LU1278928491": { tipo: "Acc" }   # BSF Systematic World Equity E2 EUR
+    "LU0331285766": { tipo: "Acc" }   # BGF Systematic Global SmallCap C2 EUR (2 = accumulazione)
+    "LU0245181838": { tipo: "Acc" }   # GS Global Small Cap CORE E Acc EUR
+    "LU0329206832": { tipo: "Acc" }   # JPM Japan Strategic Value D (acc) EUR
+    "LU0117858752": { tipo: "Acc" }   # JPM Europe Strategic Value D (acc) EUR
+    "LU0261951957": { tipo: "Acc" }   # Fidelity Global Dividend Plus A-Acc-EUR
+    "LU1882448407": { tipo: "Acc" }   # Amundi EMEA F EUR (C)
+    "LU1206943596": { tipo: "Acc" }   # Fidelity FAST Emerging Markets A-ACC-EUR
+    "LU1882452938": { tipo: "Acc" }   # Amundi Emerging Markets Bond F EUR (C)
+    "LU0772944731": { tipo: "Acc" }   # Nordea 1 European Financial Debt E EUR
+    "LU0733674179": { tipo: "Acc" }   # Nordea 1 European Cross Credit E EUR
+    "LU0229519805": { tipo: "Acc" }   # Nordea 1 Global Stable Equity E EUR (PR 17, in analisi)
+    "LU1694214047": { tipo: "Acc" }   # Nordea 1 Low Duration European Covered Bond E EUR (PR 17, in analisi)
+    "LU1915690918": { tipo: "Acc" }   # Nordea 1 Active Rates Opportunities E EUR (PR 17, in analisi)
+    "LU1786037017": { tipo: "Acc" }   # BSF EM Short Duration Bond E2 EUR
+    "LU1731833569": { tipo: "Acc" }   # Fidelity Global Short Duration Income E-Acc-EUR (hedged)
+    "LU0766124712": { tipo: "Acc" }   # Fidelity Global Short Duration Income A-Acc-EUR
+    "LU0882574998": { tipo: "Acc" }   # Fidelity Global Income A-Acc-EUR (hedged)
+    "LU1832969650": { tipo: "Acc" }   # MSIF Euro Corporate Bond Duration Hedged A
+    "LU2577889384": { tipo: "Acc" }   # MSIF Floating Rate ABS A Acc
+    "LU2607190688": { tipo: "Acc" }   # MSIF Global Macro C
+    "LU0208853944": { tipo: "Acc" }   # JPM Global Natural Resources D (acc) EUR
+    "LU0114723033": { tipo: "Acc" }   # Fidelity Global Industrials E-Acc-EUR
+    "LU0115773425": { tipo: "Acc" }   # Fidelity Global Technology E-Acc-EUR
+    "LU0331289594": { tipo: "Acc" }   # BGF World Gold C2 EUR
+    "LU0331289248": { tipo: "Acc" }   # BGF World Energy C2 EUR
+    "LU0331289321": { tipo: "Acc" }   # BGF World Financials C2 EUR
+    "LU2954909003": { tipo: "Acc" }   # Pictet Smart Road to Megatrends R EUR
+    "LU1508158513": { tipo: "Acc" }   # BSF Systematic Asia Pacific Equity AR E2 EUR Hedged
+    "LU1069251277": { tipo: "Acc" }   # BSF Systematic Global Equity AR E2 EUR Hedged
+    "LU1373035150": { tipo: "Acc" }   # BSF Systematic Style Factor AR E2 EUR
+    "LU0107768136": { tipo: "Acc" }   # Schroder ISF Inflation Plus B Acc EUR
 
 # Pagina "Mercati" > USA, regimi macro: quadranti e polarizzazione si calcolano solo su strumenti con
 # storico lungo (i fondi hanno troppi pochi mesi per regime). Un indice viene escluso se ha meno di

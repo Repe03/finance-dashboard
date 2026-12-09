@@ -28,7 +28,7 @@ STRESS_EVENTS = [
 POLAR_THR = 0.9
 WINDOWS = {"1A": 1, "3A": 3, "5A": 5, "10A": 10}
 # da aumentare quando cambia il contenuto dei file: forza un ricalcolo completo al riavvio
-SCHEMA = 23
+SCHEMA = 24
 
 
 def now_iso() -> str:
@@ -217,7 +217,9 @@ def build_overview(cfg: dict, fred: dict, regs: dict) -> dict:
             continue
         b = a.get("benchmark") or bench
         assets.append({"ticker": t, "name": a["name"], "isin": a.get("isin"), "categoria": a.get("categoria"),
-                       "bench": {"ticker": cand(b["ticker"]), "name": b["name"]}, "note": a.get("nota")})
+                       "bench": {"ticker": cand(b["ticker"]), "name": b["name"]}, "note": a.get("nota"),
+                       # accumulazione / distribuzione (fondi.classi in config.yaml, per ISIN)
+                       "classe": (fc.get("classi") or {}).get(a.get("isin"))})
         if a.get("valuta") == "USD":
             usd.add(t)
         if b.get("valuta") == "USD":
