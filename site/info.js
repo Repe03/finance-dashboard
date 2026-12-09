@@ -119,7 +119,7 @@ const INFO = [
   [/^resistenza( vicina)?$/, "La resistenza più vicina sopra il prezzo attuale."],
   [/^supporto( vicino)?$/, "Il supporto più vicino sotto il prezzo attuale."],
   [/^livello da osservare$/, "Il livello che cambierebbe il regime di mercato se attraversato."],
-  [/^dati di mercato$/, "Dati di sintesi della catena di opzioni SPX (fonte CBOE)."],
+  [/^dati di mercato$/, "Dati di sintesi della catena di opzioni SPX (open interest OCC, prezzi e volatilità Yahoo)."],
   [/^gamma totale$/, "Gamma complessiva di tutte le opzioni aperte."],
   [/^iv atm/, "Volatilità implicita delle opzioni at-the-money a circa 30 giorni: quanto il mercato si aspetta che l'S&P 500 oscilli, su base annua."],
   [/^skew 25δ$/, "Volatilità implicita delle put 25 delta meno quella delle call 25 delta. Più è alta, più gli investitori pagano per proteggersi dai ribassi."],

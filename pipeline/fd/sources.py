@@ -46,18 +46,6 @@ def _get(url: str, tries: int = 3, timeout: int = 30, wait: float = 1.5) -> requ
 
 
 # ----------------------------------------------------------------------------- Yahoo
-def yahoo_isin(isin: str) -> str | None:
-    """Simbolo Yahoo di un fondo partendo dall'ISIN (ricerca di Yahoo Finance); None se non c'è."""
-    try:
-        r = _session.get("https://query2.finance.yahoo.com/v1/finance/search",
-                         params={"q": isin, "quotesCount": 3, "newsCount": 0}, timeout=20)
-        quotes = r.json().get("quotes") or []
-        return quotes[0]["symbol"] if quotes else None
-    except Exception as e:  # noqa: BLE001
-        log.warning("Ricerca ISIN %s su Yahoo non riuscita: %s", isin, e)
-        return None
-
-
 # ---------------------------------------------------------------------------- Financial Times (storico fondi)
 _FT = "https://markets.ft.com"
 _FT_CACHE = __import__("pathlib").Path(__file__).resolve().parent.parent / "cache" / "ft"
@@ -289,54 +277,6 @@ def ecb(flow: str, key: str, label: str, start: str = "2004-01-01") -> pd.Series
         return None
 
 
-def ecb_hicp_new(core: bool, label: str) -> pd.Series | None:
-    """HICP area euro dal nuovo dataset BCE "HICP" (ECOICOP 2, base 2025, da febbraio 2026).
-    La chiave della serie non è documentata in modo stabile: la cerco nel catalogo del dataset
-    (titoli delle serie) e scarico la più aggiornata tra le candidate."""
-    try:
-        cat = pd.read_csv(io.StringIO(_get("https://data-api.ecb.europa.eu/service/data/HICP"
-                                           "?detail=nodata&format=csvdata", timeout=120).text), dtype=str)
-        cols = {c.upper(): c for c in cat.columns}
-        title = next((cols[c] for c in ("TITLE", "TITLE_COMPL") if c in cols), None)
-        keyc = cols.get("KEY")
-        if keyc is None:
-            dims = [c for c in cat.columns if c.isupper() and c not in ("TITLE", "TITLE_COMPL")]
-            cat["KEY"] = cat[dims].astype(str).agg(".".join, axis=1)
-            keyc = "KEY"
-        tparts = [cat[cols[c]].fillna("") for c in ("TITLE", "TITLE_COMPL") if c in cols]
-        txt = (tparts[0] + " " + tparts[1] if len(tparts) > 1 else tparts[0] if tparts else cat[keyc]).str.lower()
-        k = cat[keyc].astype(str)
-        ok = k.str.startswith("HICP.M.") | k.str.startswith("M.")
-        ok &= k.str.contains(r"\.(?:U2|I9)\.", regex=True) & k.str.contains("ANR")
-        if core:
-            ok &= txt.str.contains("energy") & txt.str.contains("food")
-            ok &= txt.str.contains("excl") | txt.str.contains("exclud")
-        else:
-            ok &= txt.str.contains("overall") | txt.str.contains("all-items") | txt.str.contains("all items")
-            ok &= ~txt.str.contains("excl")
-        keys = [x.split("HICP.", 1)[-1] for x in k[ok].tolist()][:8]
-        if not keys:
-            raise ValueError("nessuna serie trovata nel catalogo HICP")
-        best = None
-        for key in keys:
-            try:
-                df = pd.read_csv(io.StringIO(_get(f"https://data-api.ecb.europa.eu/service/data/HICP/{key}"
-                                                  "?format=csvdata&startPeriod=1997-01", tries=2).text))
-                x = pd.Series(pd.to_numeric(df["OBS_VALUE"], errors="coerce").values,
-                              index=pd.to_datetime(df["TIME_PERIOD"])).dropna().sort_index()
-                if len(x) and x.abs().max() < 30 and (best is None or x.index.max() > best[1].index.max()):
-                    best = (key, x)
-            except Exception:  # noqa: BLE001
-                continue
-        if best is None:
-            raise ValueError("serie candidate vuote")
-        STATUS[label] = {"ok": True, "note": f"serie {best[0]}, ultimo dato {best[1].index.max():%Y-%m}"}
-        return best[1]
-    except Exception as e:  # noqa: BLE001
-        _fail(label, e)
-        return None
-
-
 def ecb_yield(tenor: str, all_issuers: bool = False) -> pd.Series | None:
     """Curva BCE (spot rate). tenor: SR_3M, SR_1Y, ..., SR_30Y."""
     kind = "G_N_C" if all_issuers else "G_N_A"
@@ -427,19 +367,7 @@ def shiller() -> pd.DataFrame | None:
     return best
 
 
-# ----------------------------------------------------------------------------- CBOE (opzioni)
-def cboe_chain(symbol: str = "_SPX") -> dict | None:
-    label = "CBOE catena opzioni"
-    try:
-        r = _get(f"https://cdn.cboe.com/api/global/delayed_quotes/options/{symbol}.json", timeout=60)
-        j = r.json()
-        _ok(label)
-        return j
-    except Exception as e:  # noqa: BLE001
-        _fail(label, e)
-        return None
-
-
+# ----------------------------------------------------------------------------- OCC (open interest opzioni)
 _MESI = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
 
 
@@ -489,8 +417,8 @@ def occ_open_interest(symbol: str = "SPX") -> pd.DataFrame | None:
         return None
 
 
-def yahoo_spx_chain(max_days: int = 90, max_expiries: int = 25, underlying: str = "^SPX") -> dict | None:
-    """Catena opzioni SPX da Yahoo Finance, convertita nello stesso formato CBOE.
+def yahoo_spx_chain(max_days: int = 90, max_expiries: int = 25) -> dict | None:
+    """Catena opzioni SPX da Yahoo Finance (volatilità implicite e prezzi), in formato catena standard.
 
     Yahoo non fornisce le greche: gamma e delta sono calcolate con Black-Scholes dalla
     volatilità implicita di ogni opzione (tasso 4%, dividendi ignorati)."""
@@ -499,18 +427,11 @@ def yahoo_spx_chain(max_days: int = 90, max_expiries: int = 25, underlying: str 
 
     import yfinance as yf
 
-    label = "Yahoo opzioni SPX" if underlying == "^SPX" else f"Yahoo opzioni {underlying} (convertite in punti SPX)"
+    label = "Yahoo opzioni SPX"
     try:
-        tk = yf.Ticker(underlying)
+        tk = yf.Ticker("^SPX")
         hist = tk.history(period="5d", interval="1m")
         spot = float(hist["Close"].dropna().iloc[-1]) if len(hist) else float(tk.fast_info["last_price"])
-        # opzioni su un ETF (es. SPY): converto strike e prezzi in punti SPX e riduco l'open interest in
-        # proporzione, così la gamma in dollari resta quella vera dell'ETF
-        k = 1.0
-        if underlying != "^SPX":
-            sh = yf.Ticker("^SPX").history(period="5d", interval="1m")["Close"].dropna()
-            k = float(sh.iloc[-1]) / spot
-            spot = spot * k
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         today = pd.Timestamp(now.date())
         exps = [e for e in tk.options if today <= pd.Timestamp(e) <= today + pd.Timedelta(days=max_days)][:max_expiries]
@@ -524,7 +445,7 @@ def yahoo_spx_chain(max_days: int = 90, max_expiries: int = 25, underlying: str 
                     1 / (365 * 24))
             for typ, df in (("C", ch.calls), ("P", ch.puts)):
                 for row in df.itertuples(index=False):
-                    K = float(row.strike) * k
+                    K = float(row.strike)
                     iv = float(row.impliedVolatility or 0)
                     if not (0.01 < iv < 5):
                         gamma = delta = 0.0
@@ -533,43 +454,22 @@ def yahoo_spx_chain(max_days: int = 90, max_expiries: int = 25, underlying: str 
                         gamma = math.exp(-0.5 * d1 * d1) / (math.sqrt(2 * math.pi) * spot * iv * math.sqrt(T))
                         nd1 = 0.5 * (1 + math.erf(d1 / math.sqrt(2)))
                         delta = nd1 if typ == "C" else nd1 - 1
-                    oi = (row.openInterest if row.openInterest == row.openInterest else 0) / k
-                    vol = (row.volume if row.volume == row.volume else 0) / k
+                    oi = row.openInterest if row.openInterest == row.openInterest else 0
+                    vol = row.volume if row.volume == row.volume else 0
                     opts.append({"option": f"SPX{pd.Timestamp(e):%y%m%d}{typ}{int(round(K * 1000)):08d}",
                                  "iv": iv, "gamma": gamma, "delta": delta, "open_interest": float(oi or 0),
-                                 "volume": float(vol or 0), "bid": float(row.bid or 0) * k, "ask": float(row.ask or 0) * k})
+                                 "volume": float(vol or 0), "bid": float(row.bid or 0), "ask": float(row.ask or 0)})
         if not opts:
             raise ValueError("catena vuota")
         _ok(label)
         return {"timestamp": now.strftime("%Y-%m-%d %H:%M:%S"), "data": {"current_price": spot, "options": opts},
-                "source": "yahoo", "underlying": underlying}
+                "source": "yahoo", "underlying": "^SPX"}
     except Exception as e:  # noqa: BLE001
         _fail(label, e)
         return None
 
 
 # ----------------------------------------------------------------------------- Eurostat (SDMX, senza chiave)
-def eurostat(dataset: str, keys: list[str], label: str, start: str = "1997-01") -> pd.Series | None:
-    """Prova più chiavi (es. EA20 e EA) e tiene la serie più aggiornata."""
-    best, last = None, None
-    for key in keys:
-        url = (f"https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{dataset}/{key}"
-               f"?format=SDMX-CSV&startPeriod={start}")
-        try:
-            df = pd.read_csv(io.StringIO(_get(url, tries=2).text))
-            s = pd.Series(pd.to_numeric(df["OBS_VALUE"], errors="coerce").values,
-                          index=pd.to_datetime(df["TIME_PERIOD"])).dropna().sort_index()
-            if len(s) and (best is None or s.index.max() > best.index.max()):
-                best = s
-        except Exception as e:  # noqa: BLE001
-            last = e
-    if best is None:
-        _fail(label, last or "serie vuota")
-        return None
-    STATUS[label] = {"ok": True, "note": f"ultimo dato {best.index.max():%Y-%m}"}
-    return best
-
-
 def eurostat_json(dataset: str, params: dict, geos: list[str], label: str) -> pd.Series | None:
     """API Eurostat a parametri (indipendente dall'ordine delle dimensioni); tiene l'area più aggiornata."""
     best, last = None, None

@@ -1,4 +1,4 @@
-"""Gamma exposure (GEX) delle opzioni SPX dai dati ritardati CBOE."""
+"""Gamma exposure (GEX) delle opzioni SPX (open interest OCC, volatilità implicite Yahoo)."""
 from __future__ import annotations
 
 import re
@@ -200,14 +200,14 @@ def build(j: dict, symbol: str = "SPX") -> dict:
     return {
         "symbol": symbol, "spot": r(spot, 2), "asof": now.strftime("%Y-%m-%dT%H:%M:%SZ"),  # UTC: il sito lo mostra in ora italiana
         "views": views, "summary": summary, "by_expiry": by_exp,
-        "method": ("GEX stimata da open interest e gamma CBOE (dati ritardati ~15 minuti), con l'ipotesi standard che "
+        "method": ("GEX stimata da open interest e volatilità implicite Yahoo Finance (dati ritardati ~15 minuti, gamma calcolata con Black-Scholes), con l'ipotesi standard che "
                    "i market maker siano lunghi call e corti put. Scadenze fino a 90 giorni. Valori in $ per 1% di "
                    "movimento dell'indice. È una stima: non conosciamo le posizioni reali."),
     }
 
 
 def chain_from_occ(occ: pd.DataFrame, yahoo: dict, max_days: int = 90, band: float = 0.2) -> dict:
-    """Catena nel formato CBOE costruita con l'open interest ufficiale OCC e le volatilità implicite Yahoo.
+    """Catena (formato standard) costruita con l'open interest ufficiale OCC e le volatilità implicite Yahoo.
 
     Per ogni scadenza la curva di volatilità implicita (media call/put per strike, solo valori sensati)
     è interpolata sugli strike dell'OCC; gamma e delta sono calcolate con Black-Scholes (tasso 4%).

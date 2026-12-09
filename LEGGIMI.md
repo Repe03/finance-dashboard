@@ -13,7 +13,7 @@ La dashboard gira sul tuo computer: uno script Python scarica i dati, la pagina 
 | Dati | Frequenza | Fonte |
 | --- | --- | --- |
 | Prezzi del giorno (Mercati) | ogni 5 minuti, ritardo ~15 min | Yahoo Finance |
-| Opzioni SPX (gamma, livelli) | ogni 15 minuti, ritardo ~15 min | CBOE |
+| Opzioni SPX (gamma, livelli) | ogni 15 minuti, ritardo ~15 min | OCC (open interest) + Yahoo (volatilità) |
 | Fondi, tassi, macro, valutazioni | ogni 12 ore | Yahoo, FRED, BCE, Shiller |
 
 La pagina si ricarica da sola ogni 5 minuti. Le frequenze si cambiano in `pipeline/config.yaml`, sezione `aggiornamento`.

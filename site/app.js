@@ -1504,6 +1504,7 @@ function renderGammaCurve() {
 /* ================================================================== PORTAFOGLIO */
 // Tutto calcolato nel browser sui prezzi settimanali (overview.weekly). Pesi salvati nel browser (localStorage).
 const PF_KEY = "fd.pf.current", PF_SAVED = "fd.pf.saved";
+const PF_RENAMED = { "IPGZ.F": "FT:LU0261951957", "FPIF.F": "FT:LU0115773425", "ZJP5.F": "FT:LU0107768136" };
 const pfStore = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente memoria del browser: va bene lo stesso */ } },
@@ -1593,6 +1594,10 @@ function renderPortfolio() {
   if (!O?.weekly) { $("#page-portafoglio").innerHTML = `<div class="empty">Mancano i prezzi settimanali: riavvia la dashboard per ricalcolare i dati.</div>`; return; }
   if (!state.pf.w) state.pf.w = {};
   if (!state.pf.catw) state.pf.catw = {};
+  // simboli Yahoo tolti il 09/12/2026 (quotazioni vuote): i portafogli salvati prima puntano ancora a quelli
+  Object.entries(PF_RENAMED).forEach(([o, n]) => {
+    if (o in state.pf.w) { state.pf.w[n] = (state.pf.w[n] || 0) + state.pf.w[o]; delete state.pf.w[o]; }
+  });
   // tengo solo i fondi che esistono ancora nella lista
   Object.keys(state.pf.w).forEach((k) => { if (!O.assets.some((a) => a.ticker === k)) delete state.pf.w[k]; });
   // ribilanciamento: a calendario oppure a soglia (B = quando un fondo si stacca dal peso iniziale oltre la soglia)
