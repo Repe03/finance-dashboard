@@ -113,6 +113,9 @@ fondi:
     - { ticker: "0P0001UA1K.F", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
         benchmark: { ticker: "IUSQ.DE", name: "iShares MSCI ACWI" },
         proxy: { mix: { azioni: "IUSQ.DE", monetario: "XEON.MI" }, name: "MSCI ACWI + monetario €STR alla quota azionaria attuale del fondo" } }
+    # aggiunto da King il 09/12/2026 (in analisi): tematico ambiente e clima, classe E EUR ad accumulazione, storico FT dal 2008
+    - { ticker: "", isin: "LU0348927251", name: "Nordea 1 Global Climate and Environment", categoria: "Azionario settoriale",
+        benchmark: { ticker: ["IUSQ.DE", "SSAC.MI"], name: "iShares MSCI ACWI" } }
     # --- ritorno assoluto: confronto con il monetario in euro
     - { ticker: "0P00019UYD.F", isin: "LU1508158513", name: "BSF Systematic Asia Pacific Equity Absolute Return", categoria: "Ritorno assoluto",
         benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
@@ -145,6 +148,7 @@ fondi:
     "LU0229519805": { tipo: "Acc" }   # Nordea 1 Global Stable Equity E EUR (PR 17, in analisi)
     "LU1694214047": { tipo: "Acc" }   # Nordea 1 Low Duration European Covered Bond E EUR (PR 17, in analisi)
     "LU1915690918": { tipo: "Acc" }   # Nordea 1 Active Rates Opportunities E EUR (PR 17, in analisi)
+    "LU0348927251": { tipo: "Acc" }   # Nordea 1 Global Climate and Environment E EUR (in analisi)
     "LU1786037017": { tipo: "Acc" }   # BSF EM Short Duration Bond E2 EUR
     "LU1731833569": { tipo: "Acc" }   # Fidelity Global Short Duration Income E-Acc-EUR (hedged)
     "LU0766124712": { tipo: "Acc" }   # Fidelity Global Short Duration Income A-Acc-EUR
