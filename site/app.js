@@ -1379,7 +1379,8 @@ function renderOptionView() {
   const tile = (t, val, s, c = "") => `<div class="tile"><div class="t">${t}</div><div class="v ${c}">${val}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
   $("#opt-regime-tiles").innerHTML =
     tile("Gamma netta", bn(v.net_gex), "per 1% di movimento", cls(v.net_gex)) +
-    tile("Range supporto–resistenza", `${lvl(v.put_wall)}–${lvl(v.call_wall)}`, isNum(v.put_wall) && isNum(v.call_wall) ? `ampiezza ${pct(v.call_wall / v.put_wall - 1, 2, false)}` : "", "warn") +
+    tile("Range supporto–resistenza", `<span style="font-size:18px;white-space:normal">${lvl(v.put_wall)} <span style="color:var(--muted)">–</span> ${lvl(v.call_wall)}</span>`,
+      isNum(v.put_wall) && isNum(v.call_wall) ? (v.put_wall < v.call_wall ? `ampiezza ${pct(v.call_wall / v.put_wall - 1, 2, false)}` : "supporto sopra la resistenza: dati incompleti") : "", "warn") +
     tile("Rapporto call / put", num(v.ratio), "gamma call ÷ |gamma put|");
 
   // livelli in ordine di prezzo

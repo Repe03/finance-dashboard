@@ -791,6 +791,9 @@ def build_options() -> dict | None:
                                "call e corti put. Scadenze fino a 90 giorni, strike entro ±20% dal prezzo. Valori in $ "
                                "per 1% di movimento dell'indice. È una stima: non conosciamo le posizioni reali.")
                 o["source"] = "OCC + Yahoo"
+                t = o["views"].get("tutte", {})
+                log.info("Opzioni da OCC + Yahoo: OI call %s, put %s, supporto %s, resistenza %s",
+                         t.get("call_oi"), t.get("put_oi"), t.get("put_wall"), t.get("call_wall"))
                 return o
         except Exception as e:  # noqa: BLE001
             S.STATUS["OCC open interest"] = {"ok": False, "error": f"calcolo con dati OCC fallito: {e}"}
