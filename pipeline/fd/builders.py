@@ -477,7 +477,9 @@ def build_markets(cfg: dict, fred: dict, regs: dict) -> dict:
     eu_ten = ["3M", "1A", "2A", "5A", "10A", "20A", "30A"]
     eu = {c: S.ecb_yield(c) for c in eu_codes}
     eu_all10 = S.ecb_yield("SR_10Y", all_issuers=True)
-    btp, bund = S.ecb_long_rate("IT"), S.ecb_long_rate("DE")
+    # decennali BTP e Bund: BCE, con la stessa serie OCSE su FRED come riserva se la BCE non risponde
+    btp = S.freshest(S.ecb_long_rate("IT"), fred.get("IRLTLT01ITM156N"))
+    bund = S.freshest(S.ecb_long_rate("DE"), fred.get("IRLTLT01DEM156N"))
     curves = {}
     c = _curve({t: fred.get(i) for t, i in zip(us_ten, us_ids)}, us_ten)
     if c:

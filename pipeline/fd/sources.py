@@ -29,7 +29,7 @@ def _fail(name: str, err: Exception | str):
     log.warning("Fonte non raggiungibile: %s (%s)", name, err)
 
 
-def _get(url: str, tries: int = 3, timeout: int = 30) -> requests.Response:
+def _get(url: str, tries: int = 3, timeout: int = 30, wait: float = 1.5) -> requests.Response:
     last = None
     for i in range(tries):
         try:
@@ -40,7 +40,8 @@ def _get(url: str, tries: int = 3, timeout: int = 30) -> requests.Response:
             return r
         except Exception as e:  # noqa: BLE001
             last = e
-            time.sleep(1.5 * (i + 1))
+            if i < tries - 1:
+                time.sleep(wait * (i + 1))
     raise last  # type: ignore[misc]
 
 
@@ -237,18 +238,53 @@ def fred(series_id: str, start: str = "1947-01-01") -> pd.Series | None:
 
 
 # ----------------------------------------------------------------------------- BCE (SDMX, senza chiave)
+_ECB_CACHE = __import__("pathlib").Path(__file__).resolve().parent.parent / "cache" / "bce"
+_ECB_FAILS = [0]  # serie BCE fallite in questo giro: se la BCE è proprio giù non insisto (il giro ha un tempo massimo)
+
+
 def ecb(flow: str, key: str, label: str, start: str = "2004-01-01") -> pd.Series | None:
-    url = f"https://data-api.ecb.europa.eu/service/data/{flow}/{key}?format=csvdata&startPeriod={start}"
+    """Serie dalla BCE. Il server della BCE a volte risponde "503 non disponibile" o non risponde per
+    qualche minuto: per questo
+    - riprova più volte con attese crescenti (fino a circa 1 minuto in tutto);
+    - salva ogni serie in pipeline/cache/bce e ai giri successivi scarica solo gli ultimi mesi (richiesta leggera);
+    - se la BCE resta irraggiungibile usa l'ultima copia salvata, invece di lasciare il dato vuoto."""
+    _ECB_CACHE.mkdir(parents=True, exist_ok=True)
+    f = _ECB_CACHE / (f"{flow}_{key}".replace("/", "_").replace("+", "_") + ".csv")
+    old = None
+    if f.exists():
+        try:
+            old = pd.read_csv(f, index_col=0, parse_dates=True).iloc[:, 0].dropna().sort_index()
+            old = old if len(old) else None
+        except Exception:  # noqa: BLE001
+            old = None
+    # con una copia salvata basta scaricare l'ultimo anno (le revisioni BCE toccano solo i dati recenti)
+    since = (old.index.max() - pd.DateOffset(years=1)).strftime("%Y-%m-%d") if old is not None else start
+    url = f"https://data-api.ecb.europa.eu/service/data/{flow}/{key}?format=csvdata&startPeriod={since}"
     try:
-        r = _get(url)
+        down = _ECB_FAILS[0] >= 2
+        r = _get(url, tries=2 if down else 5, timeout=20 if down else 45, wait=4)
         df = pd.read_csv(io.StringIO(r.text))
         s = pd.Series(pd.to_numeric(df["OBS_VALUE"], errors="coerce").values,
                       index=pd.to_datetime(df["TIME_PERIOD"])).dropna().sort_index()
         if s.empty:
             raise ValueError("serie vuota")
+        if old is not None:
+            s = pd.concat([old[old.index < s.index.min()], s])
+        s = s[~s.index.duplicated(keep="last")]
+        try:
+            s.rename("v").to_csv(f, index_label="date")
+        except Exception:  # noqa: BLE001
+            log.warning("Copia BCE non salvata: %s", f)
         _ok(label)
         return s
     except Exception as e:  # noqa: BLE001
+        _ECB_FAILS[0] += 1
+        if old is not None:
+            log.warning("BCE non raggiungibile per %s (%s): uso la copia salvata (ultimo dato %s)",
+                        label, e, f"{old.index.max():%Y-%m-%d}")
+            STATUS[label] = {"ok": True, "note": f"BCE non raggiungibile: dati dell'ultimo scarico (fino al "
+                                                 f"{old.index.max():%d/%m/%Y})"}
+            return old
         _fail(label, e)
         return None
 
