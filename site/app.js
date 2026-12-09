@@ -537,7 +537,6 @@ function styleMethod(ST, Q, wl) {
   const d = x => x ? x.split("-").reverse().join("/") : "";
   const names = Object.entries(Q.style_names || {}).map(([k, n]) => `${esc(n)} (${esc(k.replace(/\.MI$/, ""))})`);
   const r2 = ST && isNum(ST.r2) ? Math.max(0, ST.r2) : null;
-  const qual = r2 == null ? "" : r2 >= 0.8 ? "lettura affidabile" : r2 >= 0.5 ? "lettura discreta, da prendere come indicazione" : "lettura debole: il fondo si muove in modo poco riconducibile a questi indici, i pesi vanno presi con cautela";
   return `<div class="method"><b>Come è fatta questa analisi.</b> ` +
     `Non sono le partecipazioni dichiarate dal fondo né il portafoglio pubblicato nei documenti. ` +
     `È un'<b>analisi di stile di Sharpe</b>: si prendono i rendimenti settimanali del fondo (prezzi NAV da Financial Times, completati con gli ultimi giorni da Yahoo Finance) ` +
@@ -545,7 +544,7 @@ function styleMethod(ST, Q, wl) {
     `<ul>` +
     (names.length ? `<li><b>Indici usati</b> (ETF; quelli in dollari convertiti in euro): ${names.join(", ")}.</li>` : "") +
     `<li><b>Periodo</b>: ultimi ${wl}` + (ST && ST.dal ? `, dal ${d(ST.dal)} al ${d(ST.al)} (${ST.n} settimane)` : "") + `. Si cambia con la finestra scelta sopra.</li>` +
-    (r2 != null ? `<li><b>Qualità dell'adattamento (R²)</b>: ${pct(r2, 0, false)}, ${qual}.</li>` : "") +
+    (r2 != null ? `<li><b>Qualità dell'adattamento (R²)</b>: il mix spiega il ${pct(r2, 0, false)} delle oscillazioni settimanali del fondo; più è alto, più i pesi qui sopra descrivono fedelmente il fondo.</li>` : "") +
     `<li><b>Parte non spiegata</b>: è la gestione propria del fondo, cioè la selezione dei titoli al di là dello stile. Il suo rendimento è l'<b>alpha al netto dello stile</b>` +
     (ST && isNum(ST.alpha_style) ? ` (${pct(ST.alpha_style)} annuo in questo periodo)` : "") + `.</li>` +
     `<li><b>Aggiornamento</b>: ricalcolata a ogni aggiornamento completo dei dati, circa ogni 12 ore.</li>` +
