@@ -220,6 +220,19 @@ function renderProfilo() {
       ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.65">${esc(x)}</p>`
       : `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${esc(x.titolo || "")}</div><div style="font-size:14px;line-height:1.65">${esc(x.testo || "")}</div></div>`).join("")
     : "";
+  // approfondimento: meccanismo dello strumento (per tipo), rischi con sensibilità, uso, cosa seguire
+  const sec = (t, body) => `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${t}</div>${body}</div>`;
+  const par = (x) => (Array.isArray(x) ? x : [x]).filter(Boolean).map((p) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.65">${esc(p)}</p>`).join("");
+  const T = P.tipo ? window.SCHEDE?.tipi?.[P.tipo] : null;
+  const appr = [
+    T ? `<details style="margin:4px 0 14px;border:1px solid var(--line,#2a3857);border-radius:10px;padding:10px 12px">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600">Come funziona lo strumento · ${esc(T.titolo)}</summary>
+        <div style="margin-top:10px">${(T.sezioni || []).map((x) => sec(esc(x.titolo), par(x.testo))).join("")}</div></details>` : "",
+    P.rischi?.length ? sec("Rischi principali e sensibilità", `<div class="tbl-wrap"><table class="t t-wrap"><thead><tr><th style="text-align:left">Fattore</th><th style="text-align:left">Cosa succede al fondo</th></tr></thead><tbody>${
+      P.rischi.map((r) => `<tr><td style="font-weight:600;width:30%;text-align:left;vertical-align:top">${esc(r.fattore)}</td><td style="text-align:left">${esc(r.effetto)}</td></tr>`).join("")}</tbody></table></div>`) : "",
+    P.uso ? sec("Uso in portafoglio", par(P.uso)) : "",
+    P.seguire ? sec("Cosa seguire nel tempo", par(P.seguire)) : "",
+  ].join("");
   const C = P.cambio;
   const dn = (C?.down || "").split("→");
   const cambio = C ? `<div class="kicker" style="font-size:11px;margin-top:18px">Cambio di gestione: prima e dopo</div>
@@ -233,6 +246,8 @@ function renderProfilo() {
   $("#profilo").innerHTML = `
     ${P.gruppo ? `<div class="sub" style="margin-top:0">${esc(P.gruppo)} · <b>${esc(P.ruolo)}</b></div>` : ""}
     ${descr}
+    ${appr}
+    ${profiloStoria(state.asset)}
     <div class="kicker" style="font-size:11px;margin:${descr ? "18px" : "4px"} 0 8px">Numeri chiave</div>
     <div class="tiles">
       ${tile("OCF", P.ocf ? `${esc(P.ocf)}%` : "—", "costi correnti annui")}
@@ -246,6 +261,105 @@ function renderProfilo() {
     <div class="sub" style="margin-top:10px"><b>Gestori</b> (anno di inizio): ${v(P.gestori)}</div>
     ${cambio}
     <div class="note">${esc(window.SCHEDE.fonte || "")} · aggiornata il ${esc(window.SCHEDE.aggiornato || "")}. Extra, IR e down capture su rendimenti mensili in euro degli ultimi 5 anni.</div>`;
+}
+
+/* Numeri dalla storia del fondo, calcolati qui sui prezzi settimanali veri (mai sul simulato):
+   orizzonti di detenzione, cadute principali con tempi di recupero, fondi più e meno simili della lista */
+const ORIZZ = [[26, "6 mesi"], [52, "1 anno"], [104, "2 anni"], [156, "3 anni"], [260, "5 anni"]];
+const RF_DAL = "2019-10-04"; // €STR della BCE disponibile da qui: prima il monetario non è confrontabile
+function wkReal(t) {
+  const W = D.overview?.weekly;
+  return W?.p?.[t] || null;
+}
+function orizzonti(t) {
+  const W = D.overview.weekly, s = wkReal(t), dates = W.dates, N = dates.length;
+  const bt = benchOf(t).ticker, b = isCash(bt) ? null : wkReal(bt);
+  // monetario composto settimana per settimana (W.rf = tasso annuo in %)
+  const cash = [1];
+  for (let i = 1; i < N; i++) cash.push(cash[i - 1] * (1 + (isNum(W.rf?.[i - 1]) ? W.rf[i - 1] : 0) / 100 / 52));
+  const out = [];
+  for (const [h, lab] of ORIZZ) {
+    const r = [], vsB = [], vsC = [];
+    let worst = null, wEnd = "";
+    for (let i = 0; i + h < N; i++) {
+      const a = s[i], z = s[i + h];
+      if (!isNum(a) || !isNum(z)) continue;
+      const x = z / a - 1;
+      r.push(x);
+      if (worst === null || x < worst) { worst = x; wEnd = dates[i + h]; }
+      if (b && isNum(b[i]) && isNum(b[i + h])) vsB.push(x - (b[i + h] / b[i] - 1));
+      if (W.rf && dates[i] >= RF_DAL) vsC.push(x - (cash[i + h] / cash[i] - 1));
+    }
+    if (r.length < 8) { out.push({ lab, n: r.length }); continue; }
+    const srt = [...r].sort((p, q) => p - q);
+    const share = (v) => (v.length >= 8 ? v.filter((x) => x < 0).length / v.length : null);
+    out.push({ lab, n: r.length, worst, wEnd, med: srt[Math.floor(srt.length / 2)], neg: share(r), negB: share(vsB),
+      worstB: vsB.length >= 8 ? Math.min(...vsB) : null, negC: share(vsC), worstC: vsC.length >= 8 ? Math.min(...vsC) : null });
+  }
+  return { rows: out, bench: b ? benchOf(t).name : null };
+}
+function cadute(t, k = 3) {
+  const W = D.overview.weekly, s = wkReal(t), dates = W.dates, ep = [];
+  let pk = null, pkI = -1, cur = null;
+  for (let i = 0; i < s.length; i++) {
+    const v = s[i];
+    if (!isNum(v)) continue;
+    if (pk === null || v >= pk) {
+      if (cur) { cur.rec = dates[i]; ep.push(cur); cur = null; }
+      pk = v; pkI = i;
+      continue;
+    }
+    const dd = v / pk - 1;
+    if (!cur) cur = { peak: dates[pkI], dd, trough: dates[i], rec: null };
+    else if (dd < cur.dd) { cur.dd = dd; cur.trough = dates[i]; }
+  }
+  if (cur) { cur.now = s.filter(isNum).at(-1) / pk - 1; ep.push(cur); }
+  return ep.filter((e) => e.dd <= -0.003).sort((a, b) => a.dd - b.dd).slice(0, k);
+}
+function mesiTra(a, b) { const m = Math.max(0, Math.round((new Date(b) - new Date(a)) / (30.44 * 864e5))); return m === 1 ? "1 mese" : `${m} mesi`; }
+const dIt = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+function simili(t, wk = 260, step = 4) {
+  // rendimenti a 4 settimane non sovrapposti (circa mensili), ultimi 5 anni: meno rumore dei settimanali
+  const O = D.overview, W = O.weekly, N = W.dates.length, i0 = Math.max(step, N - 1 - wk);
+  const ret = (s) => { const r = []; for (let i = N - 1; i >= i0; i -= step) r.push(isNum(s?.[i]) && isNum(s?.[i - step]) ? s[i] / s[i - step] - 1 : null); return r; };
+  const a = ret(wkReal(t)), out = [];
+  for (const x of O.assets) {
+    if (x.ticker === t || !wkReal(x.ticker)) continue;
+    const b = ret(wkReal(x.ticker)), p = [];
+    a.forEach((v, i) => { if (isNum(v) && isNum(b[i])) p.push([v, b[i]]); });
+    if (p.length < 18) continue;
+    const ma = p.reduce((m, q) => m + q[0], 0) / p.length, mb = p.reduce((m, q) => m + q[1], 0) / p.length;
+    let sab = 0, saa = 0, sbb = 0;
+    p.forEach(([u, v]) => { sab += (u - ma) * (v - mb); saa += (u - ma) ** 2; sbb += (v - mb) ** 2; });
+    if (saa > 0 && sbb > 0) out.push({ name: x.name, c: sab / Math.sqrt(saa * sbb) });
+  }
+  out.sort((p, q) => q.c - p.c);
+  return { top: out.slice(0, 3), low: out.slice(-2).reverse(), n: out.length };
+}
+function profiloStoria(t) {
+  if (!wkReal(t)) return "";
+  const H = orizzonti(t), E = cadute(t), S = simili(t);
+  const p0 = (x) => (isNum(x) ? `${Math.round(x * 100)}%` : "—");
+  const lancio = D.overview.weekly.dates[wkReal(t).findIndex(isNum)];
+  const rows = H.rows.filter((r) => r.n >= 8);
+  const tabO = rows.length ? `<div class="tbl-wrap"><table class="t t-wrap"><thead><tr><th>Tenuto per</th><th>Peggiore</th><th>Mediano</th><th>In perdita</th>${
+      H.bench ? `<th>Sotto il benchmark</th>` : ""}<th>Sotto il monetario</th></tr></thead><tbody>${
+      rows.map((r) => `<tr><td>${r.lab}</td><td class="${cls(r.worst)}">${pct(r.worst)}<div style="font-size:11px;color:var(--muted)">fino al ${dIt(r.wEnd)}</div></td><td class="${cls(r.med)}">${pct(r.med)}</td><td>${p0(r.neg)}</td>${
+        H.bench ? `<td>${p0(r.negB)} <span style="color:var(--muted)">(${pct(r.worstB)})</span></td>` : ""}<td>${p0(r.negC)} <span style="color:var(--muted)">(${pct(r.worstC)})</span></td></tr>`).join("")}</tbody></table></div>`
+    : `<div class="note">Storia ancora troppo corta per questi orizzonti.</div>`;
+  const tabE = E.length ? `<ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.7">${E.map((e) => `<li><b class="neg">${pct(e.dd)}</b> dal ${dIt(e.peak)} al minimo del ${dIt(e.trough)}: ${
+      e.rec ? `recuperato il ${dIt(e.rec)}, ${mesiTra(e.trough, e.rec)} dopo il minimo (${mesiTra(e.peak, e.rec)} dall'inizio della caduta)` : `non ancora recuperato, oggi ${pct(e.now)} dal massimo`}</li>`).join("")}</ul>`
+    : `<div class="note">Nessuna caduta oltre lo 0,3%.</div>`;
+  const nm = (x) => `${esc(x.name)} <span style="color:var(--muted)">${num(x.c)}</span>`;
+  const tabS = S.n ? `<div style="font-size:13.5px;line-height:1.7"><div><b>Più simili:</b> ${S.top.map(nm).join(" · ")}</div><div><b>Più diversi:</b> ${S.low.map(nm).join(" · ")}</div></div>` : "";
+  return `<div class="kicker" style="font-size:11px;margin:18px 0 6px">Numeri dalla storia del fondo</div>
+    <div class="sub" style="margin:0 0 8px">Calcolati dalla dashboard sui prezzi settimanali veri dal ${dIt(lancio)} (mai sul dato simulato), si aggiornano da soli.</div>
+    <div style="font-size:13px;font-weight:600;margin:6px 0 4px">Rendimento a seconda di quanto lo si tiene (finestre settimanali sovrapposte)</div>
+    ${tabO}
+    <div class="note" style="margin-top:6px">Esempio: "1 anno, peggiore -5%" = comprato in qualsiasi settimana e venduto un anno dopo, il caso peggiore è stato -5%. Le colonne "in perdita" e "sotto" dicono in quante finestre è successo; tra parentesi il peggiore scarto. Monetario = €STR composto, dal 10/2019. Rendimenti totali, non annui; prezzi settimanali, quindi le cadute possono differire di poco da quelle giornaliere.</div>
+    <div style="font-size:13px;font-weight:600;margin:12px 0 4px">Cadute principali e tempi di recupero</div>
+    ${tabE}
+    ${tabS ? `<div style="font-size:13px;font-weight:600;margin:12px 0 4px">Fondi della lista più e meno simili (correlazione dei rendimenti a 4 settimane, ultimi 5 anni)</div>${tabS}` : ""}`;
 }
 
 function assetName(t) {
