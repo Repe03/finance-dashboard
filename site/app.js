@@ -13,7 +13,7 @@ const C = { pos: "#22b14c", neg: "#e66767", text: "#eef2f8", text2: "#b4bfd3", m
 
 const state = {
   tab: "mercati", regGroup: "indici", asset: null, period: "3A", region: "US", cmp: false,
-  statsWin: "3A", cmpFund: "", corrWin: "1A", eqGroup: "paesi", mkt: "usa", optView: "tutte", optRange: "near",
+  statsWin: "3A", cmpFund: "", corrWin: "1A", eqGroup: "paesi", mkt: "usa",
   sort: {}, profOpen: new Set(),
 };
 const D = {};
@@ -1200,9 +1200,6 @@ function renderMarkets() {
 }
 
 function renderMarketBody() {
-  // il dettaglio opzioni vive dentro Mercati → USA: prima di ridisegnare lo rimetto da parte
-  const opt = $("#page-opzioni");
-  if (opt && $("#opt-park")) $("#opt-park").appendChild(opt);
   const M = D.markets || {};
   const mk = MKTS[state.mkt];
   const L = liveMap();
@@ -1224,29 +1221,7 @@ function renderMarketBody() {
     html += block("Economia USA", "ultimo dato e precedente", `<div class="tiles" id="macro-tiles"></div>`);
     html += block("Valutazioni", "", `<div class="grid g3" id="val-cards"></div>`);
     const O = window.SHOW_OPTIONS === false ? null : D.options;
-    if (O) {
-      const v = O.views.tutte || Object.values(O.views).find(Boolean);
-      const n = v.narrative;
-      html += block("Opzioni SPX in breve", `stima da dati Yahoo ritardati, livelli indicativi`, `<div class="card">
-        <div class="big-word" style="font-size:26px;margin:0 0 10px"><span class="${n.light === "verde" ? "pos" : n.light === "rosso" ? "neg" : "warn"}">${esc(n.regime)}</span></div>
-        <div class="tiles" style="grid-template-columns:repeat(4,1fr);gap:8px">
-          <div class="tile"><div class="t">Supporto</div><div class="v" style="font-size:17px">${lvl(v.put_wall)}</div>${v.put_wall_src === "volumi" ? `<div class="s">stima da volumi</div>` : ""}</div>
-          <div class="tile"><div class="t">Gamma zero</div><div class="v" style="font-size:17px">${lvl(v.zero_gamma)}</div></div>
-          <div class="tile"><div class="t">Resistenza</div><div class="v" style="font-size:17px">${lvl(v.call_wall)}</div></div>
-          <div class="tile"><div class="t">Movimento atteso</div><div class="v" style="font-size:17px">±${num(O.summary.expected_move, 0)}</div><div class="s">${pct(O.summary.expected_move_pct, 2, false)}</div></div>
-        </div></div>`);
-      html += `<details class="card" id="opt-details" style="margin-top:12px"${state.optOpen ? " open" : ""}>
-        <summary class="kicker" style="cursor:pointer;margin:0">Opzioni SPX: dettaglio <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)">gamma, livelli e scadenze</span></summary>
-        <div id="opt-slot" style="margin-top:12px"></div></details>`;
-      post.push(() => {
-        const det = $("#opt-details"), op = $("#page-opzioni");
-        if (!det || !op) return;
-        $("#opt-slot").appendChild(op);
-        const draw = () => { if (det.open) { try { renderOptions(); } catch (e) { console.error(e); } } };
-        det.addEventListener("toggle", () => { state.optOpen = det.open; draw(); });
-        draw();
-      });
-    }
+    if (O) html += optionsBlock(O);
     post.push(() => {
       seg($("#eq-seg"), [["settori", "Settori"], ["fattori", "Fattori"]], state.eqGroup === "paesi" ? (state.eqGroup = "settori") : state.eqGroup,
         (k) => { state.eqGroup = k; renderPriceTable($("#eq-table"), "eq-" + k, M.groups?.[k] || []); });
@@ -1304,10 +1279,11 @@ function renderMarketBody() {
   }
 
   // smonto i grafici della sotto-pagina precedente
-  Object.keys(charts).forEach((id) => { if (!["ov-chart", "corr-chart", "stress-chart", "polar-chart", "opt-profile", "opt-curve"].includes(id)) { charts[id].dispose(); delete charts[id]; } });
+  Object.keys(charts).forEach((id) => { if (!["ov-chart", "corr-chart", "stress-chart", "polar-chart"].includes(id)) { charts[id].dispose(); delete charts[id]; } });
   $("#mkt-body").innerHTML = html;
   if (mk.table) renderPriceTable($("#mk-table"), "mk-" + state.mkt, marketRows(mk.table));
   post.forEach((f) => f());
+  if (state.optScroll && $("#opt-card")) { state.optScroll = false; setTimeout(() => $("#opt-card").scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
 }
 
 function renderMacroTiles(el, K) {
@@ -1482,158 +1458,67 @@ function renderRates(curveFilter = () => true, rowFilter = () => true) {
 }
 
 /* ================================================================== OPZIONI */
-function renderOptions() {
-  const O = D.options;
-  if (!O) { $("#page-opzioni").innerHTML = `<div class="empty">Dati opzioni non disponibili.</div>`; return; }
-  const views = Object.entries(O.views).filter(([, v]) => v);
-  if (!O.views[state.optView]) state.optView = views[0][0];
-  seg($("#opt-view-seg"), views.map(([k, v]) => [k, { tutte: "Tutte", "0dte": "0DTE", "7g": "≤ 7 giorni", "30g": "≤ 30 giorni" }[k] || v.label]), state.optView,
-    (k) => { state.optView = k; renderOptionView(); });
-  seg($("#opt-range-seg"), [["near", "Vicini ±3%"], ["all", "Tutti ±8%"]], state.optRange, (k) => { state.optRange = k; renderProfile(); });
-  $("#opt-method").textContent = O.method;
-  renderOptionView();
+// King usa le opzioni SPX solo per una domanda: le coperture dei market maker attutiscono o amplificano
+// i movimenti? Quindi qui restano il semaforo del regime, il gamma zero e supporti/resistenze, con la distanza dal prezzo.
+function optLevels(v, spot) {
+  // supporti = strike sotto il prezzo con più gamma put, resistenze = sopra il prezzo con più gamma call.
+  // Il primo è sempre quello principale della pipeline; gli altri solo se hanno almeno un quarto della sua gamma
+  // e stanno ad almeno lo 0,5% da quelli già scelti (altrimenti sarebbero lo stesso livello).
+  const P = v.profile || { strike: [], call: [], put: [] };
+  const pick = (main, side) => {
+    const out = isNum(main) ? [main] : [];
+    const cand = P.strike.map((k, i) => [k, side === "c" ? P.call[i] || 0 : -(P.put[i] || 0)])
+      .filter(([k, g]) => g > 0 && (side === "c" ? k > spot : k < spot)).sort((a, b) => b[1] - a[1]);
+    const top = cand.length ? cand[0][1] : 0;
+    for (const [k, g] of cand) {
+      if (out.length >= 3 || g < top * 0.25) break;
+      if (out.every((x) => Math.abs(x / k - 1) >= 0.005)) out.push(k);
+    }
+    return out;
+  };
+  return { res: pick(v.call_wall, "c"), sup: v.put_wall_src === "volumi" ? [v.put_wall] : pick(v.put_wall, "p") };
 }
 
-function renderOptionView() {
-  const O = D.options;
-  const v = O.views[state.optView];
-  const S = O.summary;
-  const spot = O.spot;
-  const n = v.narrative;
-  const lightLabel = { verde: "Mercato smorzato", giallo: "Zona di transizione", rosso: "Mercato sensibile" }[n.light];
+function optionsBlock(O) {
+  const v = O.views.tutte || Object.values(O.views).find(Boolean);
+  if (!v) return "";
+  const spot = O.spot, z = v.zero_gamma, light = v.narrative.light;
+  const word = { verde: "Attutiscono i movimenti", giallo: "Vicino al cambio di regime", rosso: "Amplificano i movimenti" }[light];
+  const why = {
+    verde: "Il prezzo è sopra il gamma zero e la gamma netta è positiva: i market maker, per coprirsi, comprano sui cali e vendono sui rialzi. Il mercato tende a muoversi meno.",
+    rosso: "Il prezzo è sotto il gamma zero e la gamma netta è negativa: i market maker, per coprirsi, vendono sui cali e comprano sui rialzi. I movimenti tendono ad allargarsi.",
+    giallo: "Prezzo e gamma netta danno segnali opposti: il regime può girare in fretta da calmo a nervoso.",
+  }[light];
+  const d = isNum(z) ? z / spot - 1 : null;
+  const dist = (x) => pct(x / spot - 1, 2);
+  let zeroTxt;
+  if (!isNum(z)) zeroTxt = "Nessun gamma zero entro ±10% dal prezzo: il regime non cambia nemmeno con un movimento ampio.";
+  else if (d < 0) zeroTxt = `L'S&P 500 deve <b>scendere del ${pct(-d, 2, false)}</b> (sotto ${lvl(z)}) perché le coperture passino ad amplificare i movimenti.`;
+  else zeroTxt = `L'S&P 500 deve <b>salire del ${pct(d, 2, false)}</b> (sopra ${lvl(z)}) perché le coperture tornino ad attutire i movimenti.`;
+
+  const L = optLevels(v, spot);
+  const rows = [
+    ...L.res.map((k, i) => [i ? "Resistenza secondaria" : "Resistenza principale", k, "pos"]),
+    ["Prezzo attuale", spot, "price"],
+    ...(isNum(z) ? [["Gamma zero", z, "zero"]] : []),
+    ...L.sup.map((k, i) => [i ? "Supporto secondario" : "Supporto principale" + (v.put_wall_src === "volumi" ? " (stima da volumi)" : ""), k, "neg"]),
+  ].sort((a, b) => b[1] - a[1]);
+  const col = { pos: "var(--pos)", neg: "var(--neg)", zero: "#f59e0b", price: "#9cc3f5" };
+  const table = `<table class="t opt-lv"><thead><tr><th>Livello</th><th>S&amp;P 500</th><th>Distanza</th></tr></thead><tbody>` +
+    rows.map(([n, k, c]) => `<tr${c === "price" ? ' class="sel"' : ""}><td><span style="color:${col[c]}">●</span> ${c === "price" || c === "zero" ? `<b>${esc(n)}</b>` : esc(n)}</td>
+      <td class="n">${c === "price" ? num(k, 0) : lvl(k)}</td><td class="n">${c === "price" ? "" : dist(k)}</td></tr>`).join("") + `</tbody></table>`;
   const asof = new Date(O.asof).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
-
-  $("#opt-chips").innerHTML = `
-    <span class="chip"><span class="l">${esc(O.symbol)}</span><b>${num(spot, 2)}</b></span>
-    <span class="chip"><span class="l">Gamma netta</span><b class="${cls(v.net_gex)}">${bn(v.net_gex)}</b></span>
-    <span class="chip"><span class="l">Regime</span><b>${esc(n.regime.toUpperCase())}</b></span>
-    <span class="chip"><span class="l">Dati</span>${esc(asof)} · ${esc(v.label)}</span>`;
-
-  $("#opt-regime").innerHTML = `<span class="${n.light === "verde" ? "pos" : n.light === "rosso" ? "neg" : "warn"}">${esc(n.regime)}</span>`;
-  $("#opt-tone").textContent = n.tone;
-  const tile = (t, val, s, c = "") => `<div class="tile"><div class="t">${t}</div><div class="v ${c}">${val}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
-  $("#opt-regime-tiles").innerHTML =
-    tile("Gamma netta", bn(v.net_gex), "per 1% di movimento", cls(v.net_gex)) +
-    tile("Range supporto–resistenza", `<span style="font-size:18px;white-space:normal">${lvl(v.put_wall)} <span style="color:var(--muted)">–</span> ${lvl(v.call_wall)}</span>`,
-      isNum(v.put_wall) && isNum(v.call_wall) ? (v.put_wall < v.call_wall ? `ampiezza ${pct(v.call_wall / v.put_wall - 1, 2, false)}` : "supporto sopra la resistenza: dati incompleti") : "", "warn") +
-    tile("Rapporto call / put", num(v.ratio), "gamma call ÷ |gamma put|");
-
-  // livelli in ordine di prezzo
-  const levels = [["Supporto put", v.put_wall, "#ef4444"], ["Prezzo", spot, C.s1], ["Gamma zero", v.zero_gamma, "#f59e0b"], ["Resistenza call", v.call_wall, "#22c55e"]]
-    .filter((x) => isNum(x[1])).sort((a, b) => a[1] - b[1]);
-  $("#opt-seq").innerHTML = levels.map((l) => `<span style="${l[0] === "Prezzo" ? "color:#9cc3f5" : ""}">${num(l[1], l[0] === "Gamma zero" || l[0] === "Prezzo" ? 2 : 0)}</span>`).join('<span class="arr">→</span>');
-  $("#opt-seq-text").textContent = `Da sinistra: ${levels.map((l) => l[0].toLowerCase()).join(" → ")}. ${n.levels_text.slice(0, 1).join(" ")}`;
-  $("#opt-light").innerHTML = `<div class="light ${n.light}"><span class="lt">Segnale</span><span class="lv"><span class="dot"></span>${esc(lightLabel)}</span></div>`;
-
-  // barra dei livelli
-  const lo = Math.min(...levels.map((l) => l[1])), hi = Math.max(...levels.map((l) => l[1]));
-  const pad = (hi - lo) * 0.08 || spot * 0.005;
-  const pos = (x) => ((x - (lo - pad)) / (hi - lo + 2 * pad)) * 100;
-  $("#opt-levelbar").innerHTML = `<div class="track"></div>` + levels.map((l) => {
-    const below = l[0] === "Prezzo";
-    return `<div class="mk ${below ? "below" : ""}" style="left:${pos(l[1])}%">
-      ${below ? "" : `<div class="ml" style="color:${l[2]}">${esc(l[0])}</div><div class="mv">${num(l[1], l[0] === "Gamma zero" ? 2 : 0)}</div>`}
-      <div class="stem"></div><div class="md" style="background:${l[2]};${below ? "width:24px;height:24px;left:43px;" : ""}"></div>
-      ${below ? `<div class="ml" style="color:#9cc3f5;margin-top:4px">${esc(l[0])}</div><div class="mv">${num(l[1], 0)}</div>` : ""}</div>`;
-  }).join("");
-  $("#opt-level-tiles").innerHTML =
-    tile("Supporto", lvl(v.put_wall), v.put_wall_src === "volumi" ? "stima dai volumi put del giorno" : "massima gamma put") + tile("Prezzo", num(spot, 2), esc(O.symbol)) +
-    tile("Soglia di regime", num(v.zero_gamma, 0), "gamma zero") + tile("Resistenza", lvl(v.call_wall), "massima gamma call");
-
-  // bilancio call / put
-  $("#opt-bal-tiles").innerHTML =
-    tile("Gamma netta", bn(v.net_gex), `rapporto ${num(v.ratio)}`, cls(v.net_gex)) +
-    tile("Gamma call", bn(v.call_gex), `${Math.round(v.call_oi).toLocaleString("it-IT")} OI`, "pos") +
-    tile("Gamma put", bn(v.put_gex), `${Math.round(v.put_oi).toLocaleString("it-IT")} OI`, "neg");
-  const mx = Math.max(Math.abs(v.call_gex), Math.abs(v.put_gex), Math.abs(v.net_gex)) || 1;
-  const bar = (l, x, col) => `<div class="balance-row"><span>${l}</span><div class="bt"><i style="width:${(Math.abs(x) / mx) * 100}%;background:${col}"></i></div><span class="num" style="text-align:right">${bn(x)}</span></div>`;
-  $("#opt-bal-bars").innerHTML = bar("Call", v.call_gex, C.pos) + bar("Put", v.put_gex, C.neg) + bar("Netta", v.net_gex, v.net_gex >= 0 ? C.pos : C.neg);
-  const dom = Math.abs(v.call_gex) >= Math.abs(v.put_gex);
-  $("#opt-bal-read").innerHTML = `<b>Lettura rapida:</b> ${dom ? "la gamma delle call supera quella delle put" : "la gamma delle put supera quella delle call"} (rapporto ${num(v.ratio)}), gamma netta ${v.net_gex >= 0 ? "positiva" : "negativa"}.
-    Il prezzo è ${isNum(v.zero_gamma) ? (spot > v.zero_gamma ? "sopra" : "sotto") + ` la soglia gamma zero ${num(v.zero_gamma, 0)}` : "senza una soglia gamma zero nel range ±10%"}.`;
-
-  // sintesi
-  $("#opt-sum-tiles").innerHTML =
-    tile("Resistenza vicina", lvl(v.call_wall), isNum(v.call_wall) ? pct(v.call_wall / spot - 1, 2) : "", "pos") +
-    tile("Supporto vicino", lvl(v.put_wall), isNum(v.put_wall) ? pct(v.put_wall / spot - 1, 2) + (v.put_wall_src === "volumi" ? " · stima da volumi" : "") : "", "neg") +
-    tile("Movimento atteso", `±${num(S.expected_move, 0)}`, `${pct(S.expected_move_pct, 2, false)} · straddle ATM ${esc(S.front_expiry)}`) +
-    tile("Livello da osservare", num(v.zero_gamma, 0), "cambio di regime");
-  $("#opt-lines").innerHTML = n.levels_text.map((t) => `<li>${esc(t)}</li>`).join("");
-
-  // dati di mercato
-  $("#opt-tape").innerHTML = [
-    ["Prezzo", num(spot, 2), O.symbol],
-    ["Gamma netta", `<span class="${cls(v.net_gex)}">${bn(v.net_gex)}</span>`, `rapporto ${num(v.ratio)}`],
-    ["Gamma call", `<span class="pos">${bn(v.call_gex)}</span>`, `${Math.round(v.call_oi).toLocaleString("it-IT")} OI`],
-    ["Gamma put", `<span class="neg">${bn(v.put_gex)}</span>`, `${Math.round(v.put_oi).toLocaleString("it-IT")} OI`],
-    ["Gamma totale", bn(v.total_gex), `${Math.round(v.call_oi + v.put_oi).toLocaleString("it-IT")} OI`],
-    ["Resistenza call", lvl(v.call_wall), isNum(v.call_wall) ? pct(v.call_wall / spot - 1, 2) : ""],
-    ["Supporto put" + (v.put_wall_src === "volumi" ? " (da volumi)" : ""), lvl(v.put_wall), isNum(v.put_wall) ? pct(v.put_wall / spot - 1, 2) : ""],
-    ["Gamma zero", num(v.zero_gamma, 2), isNum(v.zero_gamma) ? pct(v.zero_gamma / spot - 1, 2) : ""],
-    ["IV ATM ~30g", pct(S.atm_iv_30d, 1, false), `scad. ${S.iv_expiry}`],
-    ["Skew 25Δ", isNum(S.skew_25d) ? `${(S.skew_25d * 100).toFixed(1)} pt` : "—", "IV put − IV call"],
-    ["Put/Call OI", num(S.pcr_oi), `volumi ${num(S.pcr_volume)}`],
-    ["Max pain", lvl(S.max_pain_front), `scad. ${S.front_expiry}`],
-  ].map(([t, val, s]) => `<div class="tile"><div class="t">${t}</div><div class="v">${val}</div><div class="s">${esc(s)}</div></div>`).join("");
-
-  renderProfile();
-  renderGammaCurve();
-  $("#opt-exp-table").innerHTML = `<thead><tr><th>Scadenza</th><th>Giorni</th><th>Gamma netta</th><th>Resistenza call</th><th>Supporto put</th><th>Open interest</th></tr></thead><tbody>` +
-    O.by_expiry.map((e) => `<tr><td>${esc(e.expiry)}</td><td class="n">${e.dte}</td><td class="n ${cls(e.net_gex)}">${bn(e.net_gex)}</td>
-      <td class="n">${lvl(e.call_wall)}</td><td class="n">${lvl(e.put_wall)}</td><td class="n">${Math.round(e.oi).toLocaleString("it-IT")}</td></tr>`).join("") + "</tbody>";
-}
-
-function renderProfile() {
-  const O = D.options;
-  const v = O.views[state.optView];
-  const spot = O.spot;
-  const P = v.profile;
-  const lim = state.optRange === "near" ? 0.03 : 0.08;
-  const idx = P.strike.map((k, i) => i).filter((i) => Math.abs(P.strike[i] / spot - 1) <= lim);
-  const ks = idx.map((i) => P.strike[i]);
-  const cat = ks.map((k) => String(k));
-  const nearest = (x) => (isNum(x) && ks.length ? String(ks.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))) : null);
-  const ml = [];
-  const addLine = (x, name, col) => { const c = nearest(x); if (c && Math.abs(x / spot - 1) <= lim) ml.push({ xAxis: c, name, lineStyle: { color: col, type: "dashed", width: 1.4 }, label: { formatter: `${name} ${num(x, 0)}`, color: col, fontSize: 11, fontWeight: 700, position: "insideEndTop" } }); };
-  addLine(spot, "Prezzo", "#9cc3f5");
-  addLine(v.zero_gamma, "Gamma zero", "#f59e0b");
-  addLine(v.call_wall, "Resistenza", "#22c55e");
-  addLine(v.put_wall, "Supporto", "#ef4444");
-  $("#opt-profile-sub").textContent = `${v.label}. Barre sopra lo zero = gamma delle call, sotto = gamma delle put. Valori in $ per 1% di movimento.`;
-  chart("opt-profile").setOption({
-    animation: false,
-    grid: { left: 64, right: 16, top: 40, bottom: 50 },
-    tooltip: { ...tooltipBase, trigger: "axis", axisPointer: { type: "shadow" },
-      formatter: (ps) => { const i = idx[ps[0].dataIndex]; return `<b>Strike ${num(P.strike[i], 0)}</b><br>Gamma call: <b>${bn(P.call[i])}</b> (${Math.round(P.oi_call[i]).toLocaleString("it-IT")} OI)<br>Gamma put: <b>${bn(P.put[i])}</b> (${Math.round(P.oi_put[i]).toLocaleString("it-IT")} OI)<br>Netta: <b>${bn((P.call[i] || 0) + (P.put[i] || 0))}</b>`; } },
-    xAxis: { ...baseAxis, type: "category", data: cat, axisLabel: { color: C.muted, fontSize: 10, formatter: (s) => num(+s, 0) } },
-    yAxis: { ...baseAxis, type: "value", axisLabel: { color: C.muted, fontSize: 10, formatter: (x) => bn(x) } },
-    dataZoom: [{ type: "inside" }],
-    series: [
-      { name: "Gamma call", type: "bar", stack: "g", data: idx.map((i) => P.call[i]), itemStyle: { color: C.pos, borderRadius: [3, 3, 0, 0] }, barCategoryGap: "20%",
-        markLine: { symbol: "none", silent: true, data: ml } },
-      { name: "Gamma put", type: "bar", stack: "g", data: idx.map((i) => P.put[i]), itemStyle: { color: C.neg, borderRadius: [0, 0, 3, 3] } },
-    ],
-  }, true);
-}
-
-function renderGammaCurve() {
-  const O = D.options;
-  const v = O.views[state.optView];
-  const g = v.gamma_curve;
-  chart("opt-curve").setOption({
-    animation: false,
-    grid: { left: 64, right: 16, top: 20, bottom: 40 },
-    tooltip: { ...tooltipBase, trigger: "axis", formatter: (ps) => { const p = ps.find((x) => isNum(x.value[1])) || ps[0]; return `Prezzo ipotetico <b>${num(p.value[0], 0)}</b><br>Gamma netta <b>${bn(p.value[1])}</b>`; } },
-    xAxis: { ...baseAxis, type: "value", scale: true, axisLabel: { color: C.muted, fontSize: 10, formatter: (x) => num(x, 0) } },
-    yAxis: { ...baseAxis, type: "value", axisLabel: { color: C.muted, fontSize: 10, formatter: (x) => bn(x) } },
-    series: [
-      { name: "Gamma negativa", type: "line", showSymbol: false, data: g.spot.map((s, i) => [s, g.gex[i] < 0 || (g.gex[i + 1] ?? 0) < 0 || (g.gex[i - 1] ?? 0) < 0 ? g.gex[i] : null]), lineStyle: { width: 2, color: C.neg }, itemStyle: { color: C.neg }, areaStyle: { color: "rgba(230,103,103,.12)" } },
-      { name: "Gamma positiva", type: "line", showSymbol: false, data: g.spot.map((s, i) => [s, g.gex[i] >= 0 || (g.gex[i + 1] ?? -1) >= 0 || (g.gex[i - 1] ?? -1) >= 0 ? g.gex[i] : null]), lineStyle: { width: 2, color: C.pos }, itemStyle: { color: C.pos }, areaStyle: { color: "rgba(34,177,76,.12)" }, markLine: { symbol: "none", silent: true, data: [
-        { yAxis: 0, lineStyle: { color: C.muted }, label: { show: false } },
-        { xAxis: O.spot, lineStyle: { color: "#9cc3f5", type: "dashed" }, label: { formatter: `Prezzo ${num(O.spot, 0)}`, color: "#9cc3f5" } },
-        ...(isNum(v.zero_gamma) ? [{ xAxis: v.zero_gamma, lineStyle: { color: "#f59e0b", type: "dashed" }, label: { formatter: `Gamma zero ${num(v.zero_gamma, 0)}`, color: "#f59e0b", position: "insideStartTop" } }] : []),
-      ] } }],
-  }, true);
+  return block("Opzioni SPX", `dati del ${esc(asof)}, livelli indicativi`, `<div class="card" id="opt-card">
+    <div class="opt-top">
+      <div class="light ${light}"><span class="lt">Le coperture dei market maker</span><span class="lv"><span class="dot"></span>${esc(word)}</span></div>
+      <div class="tile opt-zero"><div class="t">Distanza dal gamma zero</div><div class="v ${d === null ? "" : d < 0 ? "pos" : "neg"}">${d === null ? "—" : pct(d, 2)}</div><div class="s">gamma zero ${isNum(z) ? lvl(z) : "—"} · prezzo ${num(spot, 0)}</div></div>
+    </div>
+    <div class="sub" style="font-size:14px;color:var(--text-2);margin:12px 0 4px">${why}</div>
+    <div class="sub" style="font-size:14px;margin:0 0 14px">${zeroTxt}</div>
+    <div class="kicker">Supporti e resistenze</div>
+    <div class="tbl-wrap">${table}</div>
+    <div class="note">Resistenze = strike sopra il prezzo con più gamma call, dove le coperture tendono a frenare i rialzi. Supporti = strike sotto il prezzo con più gamma put, dove tendono a frenare i ribassi; se un supporto cede, la discesa può accelerare. Tutte le scadenze insieme, open interest del giorno prima.</div>
+  </div>`);
 }
 
 /* ================================================================== PORTAFOGLIO */
@@ -2705,15 +2590,15 @@ function show(tab) {
   if (tab === "oggi" || tab === "quadro") tab = "mercati";
   if (tab === "opzioni") {  // la pagina Opzioni ora è dentro Mercati → USA
     tab = "mercati";
-    if (window.SHOW_OPTIONS !== false) { state.mkt = "usa"; state.optOpen = true; delete rendered.mercati; }
+    if (window.SHOW_OPTIONS !== false) { state.mkt = "usa"; state.optScroll = true; delete rendered.mercati; }
   }
-  if (!["mercati", "opzioni", "fondi", "portafoglio"].includes(tab)) tab = "mercati";
+  if (!["mercati", "fondi", "portafoglio"].includes(tab)) tab = "mercati";
   state.tab = tab;
   document.querySelectorAll("section.page").forEach((s) => s.classList.toggle("active", s.id === `page-${tab}`));
   document.querySelectorAll("nav.tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
   if (!rendered[tab]) {
     try {
-      ({ fondi: renderOverview, mercati: renderMarkets, opzioni: renderOptions, portafoglio: renderPortfolio })[tab]();
+      ({ fondi: renderOverview, mercati: renderMarkets, portafoglio: renderPortfolio })[tab]();
     } catch (e) {
       console.error(e);
       $(`#page-${tab}`).insertAdjacentHTML("afterbegin", `<div class="empty">Errore nel disegnare la pagina: ${esc(e.message)}</div>`);
