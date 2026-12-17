@@ -53,7 +53,6 @@ const INFO = [
   [/^massimo$/, "Valore massimo raggiunto nello storico."],
   [/^excess cape yield/, "Rendimento degli utili corretto per il ciclo (1/CAPE) meno il rendimento reale del Treasury a 10 anni. Misura il premio delle azioni sulle obbligazioni: più è basso, meno le azioni pagano per il rischio in più."],
   [/^buffett indicator/, "Capitalizzazione totale della borsa USA divisa per il PIL. Warren Buffett lo ha definito la migliore misura singola delle valutazioni: sopra 150-200% il mercato è storicamente caro."],
-  [/^opzioni spx in breve$/, "Sintesi della pagina Opzioni: i livelli dell'S&P 500 dove si concentrano le coperture degli operatori."],
   [/^stato delle fonti dati/, "Elenco delle fonti da cui la dashboard scarica i dati e se l'ultimo aggiornamento è riuscito. Una fonte non raggiungibile lascia vuoti i dati che dipendono da lei."],
   [/^tassi europei$/, "Rendimenti dei titoli di Stato europei e spread principali."],
   [/^curva euro aaa/, "Curva dei rendimenti dei titoli di Stato dell'area euro con rating AAA (molto vicina al Bund) per scadenza. Inclinata in su = normale; invertita = il mercato si aspetta tagli dei tassi e rallentamento."],
@@ -102,36 +101,12 @@ const INFO = [
   [/^dollar index$/, "Valore del dollaro contro un paniere di valute (euro in testa)."],
   [/^bitcoin$/, "Prezzo del bitcoin in dollari."],
   // ---------------------------------------------------------------- Opzioni SPX
-  [/^regime gamma$/, "Dice se gli operatori che vendono opzioni (market maker) frenano o amplificano i movimenti dell'S&P 500. Gamma positiva = comprano sui cali e vendono sui rialzi, mercato più calmo. Gamma negativa = fanno il contrario, movimenti più ampi."],
-  [/^gamma netta$/, "Somma della gamma di call e put pesata per l'open interest: quanti dollari di S&P 500 i market maker devono comprare o vendere per ogni 1% di movimento. Positiva = effetto stabilizzante."],
-  [/^range supporto–resistenza$/, "Distanza tra il supporto (strike con più gamma put) e la resistenza (strike con più gamma call): il corridoio in cui le coperture tendono a contenere il prezzo."],
-  [/^rapporto call \/ put$/, "Rapporto tra la gamma delle call e quella delle put. Sopra 1 prevalgono le call (posizionamento rialzista)."],
-  [/^livelli chiave$/, "I livelli dell'S&P 500 più importanti per le coperture in opzioni, in ordine di prezzo."],
-  [/^supporto put/, "Strike con la maggiore gamma put: livello dove le coperture tendono a frenare i ribassi. Se viene rotto, i ribassi possono accelerare."],
-  [/^prezzo/, "Prezzo attuale dell'S&P 500."],
-  [/^gamma zero/, "Livello dell'S&P 500 dove la gamma netta passa da positiva a negativa. Sopra = mercato più calmo; sotto = movimenti amplificati."],
-  [/^resistenza call/, "Strike con la maggiore gamma call: livello dove le coperture tendono a frenare i rialzi."],
-  [/^soglia di regime$/, "Il gamma zero: sopra questo livello il mercato tende a essere calmo, sotto a muoversi di più."],
-  [/^gamma call vs put$/, "Gamma delle call e delle put a confronto: quale lato domina il posizionamento."],
-  [/^gamma call$/, "Gamma totale delle opzioni call."],
-  [/^gamma put$/, "Gamma totale delle opzioni put."],
-  [/^sintesi$/, "Lettura sintetica dei livelli delle opzioni."],
-  [/^resistenza( vicina)?$/, "La resistenza più vicina sopra il prezzo attuale."],
-  [/^supporto( vicino)?$/, "Il supporto più vicino sotto il prezzo attuale."],
-  [/^livello da osservare$/, "Il livello che cambierebbe il regime di mercato se attraversato."],
-  [/^dati di mercato$/, "Dati di sintesi della catena di opzioni SPX (open interest OCC, prezzi e volatilità Yahoo)."],
-  [/^gamma totale$/, "Gamma complessiva di tutte le opzioni aperte."],
-  [/^iv atm/, "Volatilità implicita delle opzioni at-the-money a circa 30 giorni: quanto il mercato si aspetta che l'S&P 500 oscilli, su base annua."],
-  [/^skew 25δ$/, "Volatilità implicita delle put 25 delta meno quella delle call 25 delta. Più è alta, più gli investitori pagano per proteggersi dai ribassi."],
-  [/^put\/call oi$/, "Rapporto tra open interest su put e su call. Valori alti = molte coperture in essere."],
-  [/^max pain$/, "Strike alla scadenza più vicina in cui il valore totale delle opzioni comprate sarebbe minimo. Alcuni lo usano come calamita del prezzo verso la scadenza; effetto debole."],
-  [/^movimento atteso$/, "Movimento dell'S&P 500 atteso fino alla scadenza più vicina, ricavato dal prezzo dello straddle at-the-money (call + put allo stesso strike)."],
-  [/^gamma per strike$/, "Gamma netta per ogni strike: barre verdi = gamma call (frenano i rialzi), rosse = gamma put (frenano i ribassi)."],
-  [/^gamma netta al variare del prezzo$/, "Come cambierebbe la gamma netta se l'S&P 500 si spostasse: dove la curva attraversa lo zero c'è il gamma zero."],
-  [/^per scadenza$/, "Livelli chiave delle opzioni separati per data di scadenza."],
-  [/^scadenza$/, "Data di scadenza delle opzioni."],
-  [/^giorni$/, "Giorni mancanti alla scadenza."],
-  [/^open interest$/, "Numero di contratti di opzione aperti."],
+  [/^opzioni spx/, "Dice se le coperture dei market maker sulle opzioni dell'S&P 500 attutiscono o amplificano i movimenti dell'indice, e a quali livelli. Stima da open interest del giorno prima: livelli indicativi, non previsioni."],
+  [/^distanza dal gamma zero$/, "Quanto dovrebbe muoversi l'S&P 500 per cambiare regime. Negativa = il gamma zero è sotto il prezzo: l'indice deve scendere di tanto prima che le coperture inizino ad amplificare i movimenti. Positiva = il prezzo è già sotto e deve risalire di tanto per tornare al regime calmo."],
+  [/^supporti e resistenze$/, "Livelli dell'S&P 500 dove si concentra la gamma delle opzioni, in ordine di prezzo. Resistenze sopra il prezzo (gamma call), supporti sotto (gamma put): lì le coperture tendono a frenare il movimento. Il primo di ogni lato è il principale; gli altri compaiono solo se hanno almeno un quarto della sua gamma."],
+  [/^livello$/, "Tipo di livello: resistenza, prezzo attuale, gamma zero o supporto."],
+  [/^s&p 500$/, "Valore dell'indice S&P 500 a cui si trova il livello."],
+  [/^distanza$/, "Di quanto l'S&P 500 dovrebbe muoversi dal prezzo attuale per arrivare a quel livello."],
   // ---------------------------------------------------------------- Fondi
   [/^rendimento (max|\d+a|1a)/, "Rendimento totale del fondo nel periodo scelto sul grafico; sotto, quello del benchmark."],
   [/^drawdown max/, "Perdita massima dal picco al minimo nel periodo scelto sul grafico."],
@@ -266,7 +241,6 @@ function infoText(el) {
   c.querySelectorAll("small, .ii").forEach((s) => s.remove());
   // per le schede di quotazione e i tile dell'opzione basta il titolo, senza il valore
   let t = c.textContent.replace(/[▶▼📦⚙️📊🔍]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
-  t = t.replace(/^(supporto put|gamma zero|resistenza call|prezzo)\s*[\d.,]+$/, "$1");
   return t;
 }
 
