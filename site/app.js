@@ -14,7 +14,7 @@ const C = { pos: "#22b14c", neg: "#e66767", text: "#eef2f8", text2: "#b4bfd3", m
 const state = {
   tab: "mercati", regGroup: "indici", asset: null, period: "3A", region: "US", cmp: false,
   statsWin: "3A", cmpFund: "", corrWin: "1A", eqGroup: "paesi", mkt: "usa", optView: "tutte", optRange: "near",
-  sort: {},
+  sort: {}, profOpen: new Set(),
 };
 const D = {};
 const charts = {};
@@ -224,15 +224,13 @@ function renderProfilo() {
   const sec = (t, body) => `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${t}</div>${body}</div>`;
   const par = (x) => (Array.isArray(x) ? x : [x]).filter(Boolean).map((p) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.65">${esc(p)}</p>`).join("");
   const T = P.tipo ? window.SCHEDE?.tipi?.[P.tipo] : null;
-  const appr = [
-    T ? `<details style="margin:4px 0 14px;border:1px solid var(--line,#2a3857);border-radius:10px;padding:10px 12px">
-        <summary style="cursor:pointer;font-size:13px;font-weight:600">Come funziona lo strumento · ${esc(T.titolo)}</summary>
-        <div style="margin-top:10px">${(T.sezioni || []).map((x) => sec(esc(x.titolo), par(x.testo))).join("")}</div></details>` : "",
-    P.rischi?.length ? sec("Rischi principali e sensibilità", `<div class="tbl-wrap"><table class="t t-wrap"><thead><tr><th style="text-align:left">Fattore</th><th style="text-align:left">Cosa succede al fondo</th></tr></thead><tbody>${
-      P.rischi.map((r) => `<tr><td style="font-weight:600;width:30%;text-align:left;vertical-align:top">${esc(r.fattore)}</td><td style="text-align:left">${esc(r.effetto)}</td></tr>`).join("")}</tbody></table></div>`) : "",
-    P.uso ? sec("Uso in portafoglio", par(P.uso)) : "",
-    P.seguire ? sec("Cosa seguire nel tempo", par(P.seguire)) : "",
-  ].join("");
+  // ogni parte in una tendina; quelle aperte restano aperte cambiando fondo (state.profOpen)
+  const tend = (id, titolo, body) => body ? `<details class="prof-sec" data-id="${id}" ${state.profOpen.has(id) ? "open" : ""}
+      style="margin:0 0 10px;border:1px solid var(--line,#2a3857);border-radius:10px;padding:10px 12px">
+      <summary style="cursor:pointer;font-size:14px;font-weight:600">${titolo}</summary><div style="margin-top:10px">${body}</div></details>` : "";
+  const rischi = P.rischi?.length ? `<div class="tbl-wrap"><table class="t t-wrap"><thead><tr><th style="text-align:left">Fattore</th><th style="text-align:left">Cosa succede al fondo</th></tr></thead><tbody>${
+      P.rischi.map((r) => `<tr><td style="font-weight:600;width:30%;text-align:left;vertical-align:top">${esc(r.fattore)}</td><td style="text-align:left">${esc(r.effetto)}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const uso = (P.uso ? sec("Uso in portafoglio", par(P.uso)) : "") + (P.seguire ? sec("Cosa seguire nel tempo", par(P.seguire)) : "");
   const C = P.cambio;
   const dn = (C?.down || "").split("→");
   const cambio = C ? `<div class="kicker" style="font-size:11px;margin-top:18px">Cambio di gestione: prima e dopo</div>
@@ -243,13 +241,7 @@ function renderProfilo() {
     </tbody></table></div>
     <div class="note" style="margin-top:8px">Dopo il cambio: tracking error ${v(C.te_dopo)}%, IR ${v(C.ir_dopo)}, t ${v(C.t_dopo)}${C.anni_t2 ? ` · anni di storia per arrivare a t = 2: ${esc(C.anni_t2)}` : ""}. Extra = rendimento annuo del fondo meno quello del benchmark; t = IR × radice degli anni.</div>`
     : `<div class="note">Nessun cambio del gestore principale rilevato.</div>`;
-  $("#profilo").innerHTML = `
-    ${P.gruppo ? `<div class="sub" style="margin-top:0">${esc(P.gruppo)} · <b>${esc(P.ruolo)}</b></div>` : ""}
-    ${descr}
-    ${appr}
-    ${profiloStoria(state.asset)}
-    <div class="kicker" style="font-size:11px;margin:${descr ? "18px" : "4px"} 0 8px">Numeri chiave</div>
-    <div class="tiles">
+  const chiave = `<div class="tiles">
       ${tile("OCF", P.ocf ? `${esc(P.ocf)}%` : "—", "costi correnti annui")}
       ${tile("Entrata max", P.entrata ? `${esc(P.entrata)}%` : "—", "commissione di sottoscrizione")}
       ${tile("SRI stimato", v(P.sri), "da volatilità 5 anni, vedi KID")}
@@ -260,7 +252,19 @@ function renderProfilo() {
     <div style="margin-top:14px;font-size:13.5px;line-height:1.6">${esc(P.nota || "")}</div>
     <div class="sub" style="margin-top:10px"><b>Gestori</b> (anno di inizio): ${v(P.gestori)}</div>
     ${cambio}
-    <div class="note">${esc(window.SCHEDE.fonte || "")} · aggiornata il ${esc(window.SCHEDE.aggiornato || "")}. Extra, IR e down capture su rendimenti mensili in euro degli ultimi 5 anni.</div>`;
+    <div class="note">Extra, IR e down capture su rendimenti mensili in euro degli ultimi 5 anni.</div>`;
+  $("#profilo").innerHTML = `
+    ${P.gruppo ? `<div class="sub" style="margin:0 0 10px">${esc(P.gruppo)} · <b>${esc(P.ruolo)}</b></div>` : ""}
+    ${tend("descr", "Descrizione: strategia, processo e portafoglio", descr)}
+    ${T ? tend("tipo", `Come funziona lo strumento · ${esc(T.titolo)}`, (T.sezioni || []).map((x) => sec(esc(x.titolo), par(x.testo))).join("")) : ""}
+    ${tend("rischi", "Rischi principali e sensibilità", rischi)}
+    ${tend("uso", "Uso in portafoglio e cosa seguire", uso)}
+    ${tend("storia", "Numeri dalla storia del fondo", profiloStoria(state.asset))}
+    ${tend("chiave", "Numeri chiave, costi e gestori", chiave)}
+    <div class="note">${esc(window.SCHEDE.fonte || "")} · aggiornata il ${esc(window.SCHEDE.aggiornato || "")}.</div>`;
+  $("#profilo").querySelectorAll("details.prof-sec").forEach((d) => d.addEventListener("toggle", () => {
+    if (d.open) state.profOpen.add(d.dataset.id); else state.profOpen.delete(d.dataset.id);
+  }));
 }
 
 /* Numeri dalla storia del fondo, calcolati qui sui prezzi settimanali veri (mai sul simulato):
@@ -352,8 +356,7 @@ function profiloStoria(t) {
     : `<div class="note">Nessuna caduta oltre lo 0,3%.</div>`;
   const nm = (x) => `${esc(x.name)} <span style="color:var(--muted)">${num(x.c)}</span>`;
   const tabS = S.n ? `<div style="font-size:13.5px;line-height:1.7"><div><b>Più simili:</b> ${S.top.map(nm).join(" · ")}</div><div><b>Più diversi:</b> ${S.low.map(nm).join(" · ")}</div></div>` : "";
-  return `<div class="kicker" style="font-size:11px;margin:18px 0 6px">Numeri dalla storia del fondo</div>
-    <div class="sub" style="margin:0 0 8px">Calcolati dalla dashboard sui prezzi settimanali veri dal ${dIt(lancio)} (mai sul dato simulato), si aggiornano da soli.</div>
+  return `<div class="sub" style="margin:0 0 8px">Calcolati dalla dashboard sui prezzi settimanali veri dal ${dIt(lancio)} (mai sul dato simulato), si aggiornano da soli.</div>
     <div style="font-size:13px;font-weight:600;margin:6px 0 4px">Rendimento a seconda di quanto lo si tiene (finestre settimanali sovrapposte)</div>
     ${tabO}
     <div class="note" style="margin-top:6px">Esempio: "1 anno, peggiore -5%" = comprato in qualsiasi settimana e venduto un anno dopo, il caso peggiore è stato -5%. Le colonne "in perdita" e "sotto" dicono in quante finestre è successo; tra parentesi il peggiore scarto. Monetario = €STR composto, dal 10/2019. Rendimenti totali, non annui; prezzi settimanali, quindi le cadute possono differire di poco da quelle giornaliere.</div>
