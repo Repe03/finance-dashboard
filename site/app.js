@@ -23,7 +23,8 @@ const charts = {};
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const isNum = (x) => typeof x === "number" && isFinite(x);
-const pct = (x, d = 1, sign = true) => (isNum(x) ? `${sign && x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%` : "—");
+const PCT = (x, d = 1, sign = true) => (isNum(x) ? `${sign && x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%` : "—");
+const pct = PCT;
 const num = (x, d = 2) => (isNum(x) ? x.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const sgn = (x, d = 1, suf = "") => (isNum(x) ? `${x > 0 ? "+" : ""}${x.toFixed(d)}${suf}` : "—");
 const cls = (x) => (isNum(x) ? (x > 0 ? "pos" : x < 0 ? "neg" : "") : "");
@@ -259,12 +260,20 @@ function renderProfilo() {
     ${T ? tend("tipo", `Come funziona lo strumento · ${esc(T.titolo)}`, (T.sezioni || []).map((x) => sec(esc(x.titolo), par(x.testo))).join("")) : ""}
     ${tend("rischi", "Rischi principali e sensibilità", rischi)}
     ${tend("uso", "Uso in portafoglio e cosa seguire", uso)}
+    ${tend("racconto", "La storia del fondo nel tempo: fasi rosee e cadute", raccontoFondo(state.asset, P))}
     ${tend("storia", "Numeri dalla storia del fondo", profiloStoria(state.asset))}
     ${tend("chiave", "Numeri chiave, costi e gestori", chiave)}
     <div class="note">${esc(window.SCHEDE.fonte || "")} · aggiornata il ${esc(window.SCHEDE.aggiornato || "")}.</div>`;
   $("#profilo").querySelectorAll("details.prof-sec").forEach((d) => d.addEventListener("toggle", () => {
     if (d.open) state.profOpen.add(d.dataset.id); else state.profOpen.delete(d.dataset.id);
+    if (d.open && d.dataset.id === "racconto") disegnaStoria(state.asset);
   }));
+  // il grafico della storia si disegna solo quando la sua tendina (e la scheda) sono aperte e visibili
+  disegnaStoria(state.asset);
+  if (!card.dataset.storiaHook) {
+    card.dataset.storiaHook = "1";
+    card.addEventListener("toggle", () => { if (card.open) disegnaStoria(state.asset); });
+  }
 }
 
 /* Numeri dalla storia del fondo, calcolati qui sui prezzi settimanali veri (mai sul simulato):
@@ -363,6 +372,230 @@ function profiloStoria(t) {
     <div style="font-size:13px;font-weight:600;margin:12px 0 4px">Cadute principali e tempi di recupero</div>
     ${tabE}
     ${tabS ? `<div style="font-size:13px;font-weight:600;margin:12px 0 4px">Fondi della lista più e meno simili (correlazione dei rendimenti a 4 settimane, ultimi 5 anni)</div>${tabS}` : ""}`;
+}
+
+/* La storia del fondo nel tempo: racconto automatico delle fasi rosee e delle cadute, calcolato qui sui prezzi
+   settimanali veri (mai sul simulato), con il contesto di mercato degli episodi noti. Descrittivo, senza giudizi.
+   Fasi = metodo "zig-zag": una fase finisce quando il fondo inverte di almeno una soglia legata alla sua volatilità. */
+const EPISODI = [
+  ["2007-10-01", "2009-03-09", "Crisi finanziaria globale", "giù", null, null, "mutui subprime, fallimento di Lehman Brothers (15/09/2008) e credito congelato: borse mondiali più che dimezzate, rifugio in titoli di Stato tedeschi e americani e, nel 2009, nell'oro."],
+  ["2009-03-09", "2010-04-23", "Ripresa dopo il 2008", "su", null, null, "tassi a zero e primi acquisti di titoli delle banche centrali: rimbalzo violento di azioni, credito, emergenti e materie prime."],
+  ["2010-04-23", "2010-07-02", "Prima crisi greca", "giù", null, null, "primo salvataggio della Grecia (maggio 2010) e flash crash di Wall Street del 06/05/2010."],
+  ["2010-08-27", "2011-04-29", "Secondo QE della Fed", "su", null, null, "nuovi acquisti di titoli annunciati tra agosto e novembre 2010: risalgono azioni e materie prime."],
+  ["2011-05-02", "2011-10-04", "Crisi del debito dell'area euro", "giù", null, null, "spread BTP-Bund in forte salita e declassamento del debito USA (05/08/2011): crollo delle borse in agosto, oro al massimo di allora a settembre."],
+  ["2012-07-26", "2013-05-21", "Il \"whatever it takes\" di Draghi", "su", null, null, "la promessa della BCE (26/07/2012) fa rientrare gli spread: recuperano periferici, banche europee e credito; da novembre 2012 parte l'Abenomics in Giappone."],
+  ["2013-04-11", "2013-08-30", "Taper tantrum e crollo dell'oro", "giù", null, null, "l'oro perde circa il 13% in due giorni ad aprile; il 22/05/2013 Bernanke accenna a ridurre gli acquisti di titoli: tassi su, emergenti e obbligazioni giù."],
+  ["2011-09-06", "2015-12-17", "Lungo calo dell'oro", "giù", ["oro"], null, "dal massimo di settembre 2011 (circa 1.900 $ l'oncia) l'oro scende fino a circa 1.050 $ a fine 2015; le società minerarie amplificano il calo."],
+  ["2014-06-20", "2016-01-20", "Crollo del petrolio e dollaro forte", "giù", ["materie", "emergenti"], null, "Brent da circa 115 $ a sotto 30 $; l'euro passa da 1,39 a circa 1,05 dollari, così in euro gli investimenti in dollari si rivalutano."],
+  ["2014-05-08", "2015-03-13", "Euro debole", "su", null, ["coperto"], "l'euro scende da 1,39 a circa 1,05 dollari: per chi investe in euro, azioni e obbligazioni in dollari guadagnano anche sul cambio."],
+  ["2015-01-22", "2015-04-15", "QE della BCE", "su", null, null, "la BCE annuncia gli acquisti di titoli (22/01/2015): euro debole, tassi tedeschi vicino a zero, borse europee in forte salita."],
+  ["2015-08-10", "2016-02-11", "Svalutazione dello yuan e paura per la Cina", "giù", null, null, "la svalutazione dell'11/08/2015 e poi il petrolio ai minimi a inizio 2016 fanno temere un rallentamento globale."],
+  ["2016-01-20", "2016-08-05", "Rimbalzo di oro e materie prime", "su", ["materie", "emergenti"], null, "dal minimo di inizio 2016 risalgono oro, minerari ed energia; il voto sulla Brexit (23/06/2016) colpisce le borse europee per pochi giorni."],
+  ["2016-11-08", "2018-01-26", "Riflazione e mercato calmo del 2017", "su", null, null, "elezione di Trump, tagli fiscali e crescita sincronizzata nel mondo: volatilità ai minimi storici, emergenti in forte salita."],
+  ["2018-01-26", "2018-02-09", "Shock della volatilità", "giù", null, null, "a inizio febbraio 2018 la volatilità raddoppia in pochi giorni e chiude i prodotti che scommettevano sulla calma."],
+  ["2018-09-20", "2018-12-24", "Stretta della Fed e dazi USA-Cina", "giù", null, null, "rialzi dei tassi e guerra commerciale: il peggior dicembre per Wall Street dal 1931."],
+  ["2018-12-24", "2020-02-19", "Svolta accomodante delle banche centrali", "su", null, null, "la Fed taglia i tassi tre volte nel 2019 e la BCE riprende gli acquisti: azioni e obbligazioni salgono insieme."],
+  ["2020-02-19", "2020-03-23", "Crollo Covid", "giù", null, null, "la caduta più rapida della storia: chiusure in tutto il mondo, credito ed emergenti sotto pressione, petrolio a picco."],
+  ["2020-03-23", "2021-11-08", "Ripresa post-Covid", "su", null, null, "stimoli monetari e fiscali senza precedenti e poi i vaccini (09/11/2020): prima corre la tecnologia, nel 2021 ciclici, value ed energia."],
+  ["2021-11-08", "2022-10-12", "Inflazione e rialzo dei tassi", "giù", null, ["materie"], "inflazione ai massimi da 40 anni, invasione dell'Ucraina (24/02/2022), Fed e BCE alzano i tassi come non succedeva da decenni: azioni e obbligazioni giù insieme, energia e materie prime su; in autunno la crisi dei titoli di Stato inglesi."],
+  ["2022-10-12", "2023-07-31", "Picco dell'inflazione e ripartenza", "su", null, null, "l'inflazione inizia a scendere e i mercati anticipano la fine dei rialzi; dal 2023 parte il tema dell'intelligenza artificiale."],
+  ["2023-03-08", "2023-03-31", "Crisi delle banche USA e di Credit Suisse", "giù", null, null, "fallimento di Silicon Valley Bank (10/03/2023) e salvataggio di Credit Suisse da parte di UBS (19/03/2023) con l'azzeramento dei suoi bond AT1: forti vendite su banche e debito subordinato."],
+  ["2023-07-31", "2023-10-27", "Tassi lunghi al massimo dal 2007", "giù", null, null, "il decennale americano arriva vicino al 5%: scendono insieme azioni e obbligazioni a lunga durata."],
+  ["2023-10-27", "2024-07-10", "Fine dei rialzi e boom dell'IA", "su", null, null, "le banche centrali segnalano la fine della stretta: rally di fine 2023 su azioni e obbligazioni, poi la corsa dei titoli legati all'intelligenza artificiale."],
+  ["2024-07-10", "2024-08-05", "Chiusura del carry trade sullo yen", "giù", null, null, "la Banca del Giappone alza i tassi (31/07/2024): lo yen si rafforza di colpo e il 05/08/2024 la borsa di Tokyo perde oltre il 12% in un giorno."],
+  ["2025-02-19", "2025-04-08", "Dazi del Liberation Day", "giù", null, ["oro"], "gli USA annunciano dazi generalizzati (02/04/2025): crollo delle borse, dollaro debole, oro ai massimi."],
+  ["2025-04-08", "2025-07-31", "Tregua sui dazi", "su", null, null, "la sospensione dei dazi (09/04/2025) fa ripartire le borse in poche settimane; l'euro si rafforza e riduce in euro i guadagni sugli attivi in dollari."],
+  ["2025-01-01", "2025-10-20", "Corsa dell'oro", "su", ["oro"], null, "acquisti delle banche centrali, dollaro debole e incertezza sui dazi: l'oro supera per la prima volta i 4.000 $ l'oncia a ottobre 2025; le società minerarie amplificano il rialzo."],
+  ["2025-07-31", "2026-10-28", "Tagli della Fed e corsa dell'IA", "su", null, null, "da settembre 2025 la Fed torna a tagliare i tassi mentre prosegue la corsa dei titoli legati all'intelligenza artificiale."],
+  ["2026-10-28", "2026-11-21", "Vendite sui titoli dell'IA", "giù", null, null, "dubbi sul ritorno degli investimenti in intelligenza artificiale: a fine novembre 2026 S&P 500 e Dow entrano in correzione, oltre il 10% sotto il massimo."],
+].map(([da, a, titolo, dir, temi, inv, testo]) => ({ da, a, titolo, dir, temi, inv, testo }));
+// temi del fondo, per collegare solo gli episodi pertinenti (es. il calo dell'oro solo ai fondi sull'oro)
+function temiFondo(t) {
+  const A = O_ASSET(t) || {}, n = `${A.name || ""} ${A.categoria || ""}`, out = new Set();
+  if (/gold|oro/i.test(n)) out.add("oro");
+  if (/gold|natural resources|energy/i.test(n)) out.add("materie");
+  if (/emerging|emea/i.test(n)) out.add("emergenti");
+  if (/coperto EUR|hedged|covered|euro corp|european|inflation/i.test(n)) out.add("coperto");
+  return out;
+}
+
+function fasiZigzag(dates, s, thr) {
+  // punti di svolta: si conferma un massimo (minimo) quando dal punto il prezzo scende (sale) di almeno thr in log
+  const L = Math.log(1 + thr), idx = [];
+  for (let i = 0; i < s.length; i++) if (isNum(s[i]) && s[i] > 0) idx.push(i);
+  if (idx.length < 10) return [];
+  // prima svolta: si parte dal massimo (o minimo) toccato prima che il prezzo si muova della soglia
+  let piv = [idx[0]], dir = 0, ext = idx[0], hi = idx[0], lo = idx[0];
+  for (const i of idx) {
+    if (dir === 0) {
+      if (s[i] > s[hi]) hi = i;
+      if (s[i] < s[lo]) lo = i;
+      if (Math.log(s[i] / s[lo]) >= L) { dir = 1; piv = [lo]; ext = i; }
+      else if (Math.log(s[i] / s[hi]) <= -L) { dir = -1; piv = [hi]; ext = i; }
+      continue;
+    }
+    if (dir === 1 && s[i] >= s[ext]) ext = i;
+    else if (dir === -1 && s[i] <= s[ext]) ext = i;
+    else if (dir === 1 && Math.log(s[i] / s[ext]) <= -L) { piv.push(ext); dir = -1; ext = i; }
+    else if (dir === -1 && Math.log(s[i] / s[ext]) >= L) { piv.push(ext); dir = 1; ext = i; }
+  }
+  // l'ultimo estremo e poi l'ultima settimana (fase in corso)
+  if (dir !== 0 && ext !== piv.at(-1)) piv.push(ext);
+  const last = idx.at(-1);
+  if (piv.at(-1) !== last) piv.push(last);
+  const legs = [];
+  for (let k = 1; k < piv.length; k++) {
+    const a = piv[k - 1], b = piv[k], r = s[b] / s[a] - 1;
+    legs.push({ a, b, r, su: r >= 0, inCorso: b === last && k === piv.length - 1 });
+  }
+  return legs;
+}
+function episodiDi(da, a, su, temi) {
+  const T = (d) => new Date(d).getTime(), x0 = T(da), x1 = T(a), lenL = Math.max(1, x1 - x0);
+  return EPISODI.filter((e) => {
+    if (e.temi && !e.temi.some((x) => temi.has(x))) return false;
+    const inv = e.inv && e.inv.some((x) => temi.has(x));
+    if (e.inv && e.dir === "su" && inv) return false;  // es. euro debole: non riguarda i fondi coperti in euro
+    const dir = inv ? (e.dir === "su" ? "giù" : "su") : e.dir;
+    return (dir === "su") === su;
+  }).map((e) => {
+    const e0 = T(e.da), e1 = T(e.a), ov = Math.min(x1, e1) - Math.max(x0, e0);
+    return { e, ov, fe: ov / (e1 - e0), fl: ov / lenL };
+  }).filter((z) => z.ov > 0 && (z.fe >= 0.6 || z.fl >= 0.5))
+    .sort((p, q) => (q.fe + q.fl) - (p.fe + p.fl)).slice(0, 2).map((z) => z.e)
+    .sort((p, q) => p.da.localeCompare(q.da));
+}
+function storiaFondo(t) {
+  const O = D.overview, W = O.weekly, s = wkReal(t);
+  if (!s) return null;
+  const dates = W.dates, ok = s.map((v, i) => (isNum(v) ? i : -1)).filter((i) => i >= 0);
+  if (ok.length < 52) return null;
+  // volatilità annua sui rendimenti settimanali; soglia di svolta = 0,9 volte la volatilità (min 1,5%, max 25%)
+  const lr = [];
+  for (let k = 1; k < ok.length; k++) lr.push(Math.log(s[ok[k]] / s[ok[k - 1]]));
+  const m = lr.reduce((x, y) => x + y, 0) / lr.length;
+  const vol = Math.sqrt(lr.reduce((x, y) => x + (y - m) ** 2, 0) / (lr.length - 1) * 52);
+  const thr = Math.min(0.25, Math.max(0.015, 0.9 * vol));
+  const legs = fasiZigzag(dates, s, thr), temi = temiFondo(t);
+  const BM = benchOf(t), bs = wkReal(BM.ticker), MK = O.mercato, ms = MK && MK.ticker !== BM.ticker ? wkReal(MK.ticker) : null;
+  const mv = (x, a, b) => (x && isNum(x[a]) && isNum(x[b]) ? x[b] / x[a] - 1 : null);
+  legs.forEach((l) => {
+    l.da = dates[l.a]; l.al = dates[l.b];
+    l.bm = mv(bs, l.a, l.b); l.mk = mv(ms, l.a, l.b);
+    l.anni = (new Date(l.al) - new Date(l.da)) / (365.25 * 864e5);
+    l.ep = episodiDi(l.da, l.al, l.su, temi);
+    if (l.su) {  // flessione più ampia dentro la salita (sotto la soglia di svolta)
+      let p = l.a, dd = 0, da = null, al = null;
+      for (let i = l.a; i <= l.b; i++) {
+        if (!isNum(s[i])) continue;
+        if (s[i] >= s[p]) p = i;
+        const x = s[i] / s[p] - 1;
+        if (x < dd) { dd = x; da = p; al = i; }
+      }
+      if (dd <= -0.5 * thr) l.dip = { dd, da: dates[da], al: dates[al], ep: episodiDi(dates[da], dates[al], false, temi)[0] };
+    }
+    if (!l.su) {  // recupero del massimo da cui è partita la caduta
+      const pk = s[l.a];
+      for (let i = l.b + 1; i < s.length; i++) if (isNum(s[i]) && s[i] >= pk) { l.rec = dates[i]; break; }
+    }
+  });
+  const i0 = ok[0], iN = ok.at(-1);
+  const anni = (new Date(dates[iN]) - new Date(dates[i0])) / (365.25 * 864e5);
+  const tot = s[iN] / s[i0] - 1;
+  let pk = -Infinity;
+  ok.forEach((i) => { pk = Math.max(pk, s[i]); });
+  return { legs, thr, vol, anni, tot, cagr: (1 + tot) ** (1 / anni) - 1, bmTot: mv(bs, i0, iN), mkTot: mv(ms, i0, iN),
+    dal: dates[i0], al: dates[iN], ddOggi: s[iN] / pk - 1, BM, MK: ms ? MK : null, cashBm: isCash(BM.ticker) };
+}
+function raccontoFondo(t, P) {
+  const pct = (x, d = 1, sg = true) => PCT(x, d, sg).replace(".", ",");
+  const R = storiaFondo(t);
+  if (!R) return "";
+  const p1 = (x) => pct(x, Math.abs(x) < 0.1 ? 1 : 0);
+  const conf = (l) => {
+    const parti = [];
+    if (isNum(l.bm)) parti.push(`${R.cashBm ? "monetario" : "benchmark"} <span class="${cls(l.bm)}">${p1(l.bm)}</span>`);
+    if (isNum(l.mk)) parti.push(`azionario globale <span class="${cls(l.mk)}">${p1(l.mk)}</span>`);
+    return parti.length ? ` Nello stesso periodo: ${parti.join(", ")}.` : "";
+  };
+  const durata = (l) => {
+    if (l.anni >= 1.5) return `${num(l.anni, 1)} anni`;
+    const w = Math.round(l.anni * 52.18);
+    return w < 5 ? (w === 1 ? "1 settimana" : `${w} settimane`) : mesiTra(l.da, l.al);
+  };
+  const big = R.legs.filter((l) => !l.inCorso || Math.abs(l.r) >= R.thr);
+  const cadute = big.filter((l) => !l.su), rialzi = big.filter((l) => l.su);
+  const peggiore = cadute.length ? cadute.reduce((a, b) => (b.r < a.r ? b : a)) : null;
+  const migliore = rialzi.length ? rialzi.reduce((a, b) => (b.r > a.r ? b : a)) : null;
+  // eventi del fondo da inserire nella cronologia: cambio di gestione (dalla scheda)
+  const ev = [];
+  if (P?.cambio?.data) {
+    const pz = P.cambio.data.split("/"), [g, mm, a] = pz.length === 2 ? ["01", ...pz] : pz;
+    if (a) ev.push({ d: `${a}-${mm}-${g}`, txt: `Cambio di gestione: ${esc(P.cambio.cosa || "")}.` });
+  }
+  const capitoli = [];
+  // l'ultimo tratto, se non ha ancora raggiunto la soglia, si racconta solo quando è già sensibile
+  R.legs.filter((l) => !l.inCorso || Math.abs(l.r) >= 0.3 * R.thr).forEach((l) => {
+    ev.filter((e) => e.d >= l.da && e.d <= l.al && !e.fatto).forEach((e) => { e.fatto = true; e.in = l; });
+    const anno = l.da.slice(0, 4) === l.al.slice(0, 4) ? l.da.slice(0, 4) : `${l.da.slice(0, 4)}–${l.al.slice(0, 4)}`;
+    const forte = Math.abs(Math.log(1 + l.r)) >= 2 * Math.log(1 + R.thr);
+    let titolo, testo;
+    if (l.su) {
+      titolo = l.inCorso ? "Ultimo tratto, in salita" : l === migliore ? "La fase più rosea" : forte ? "Fase rosea" : "Rialzo";
+      const ann = l.anni >= 1 ? ` (circa ${pct((1 + l.r) ** (1 / l.anni) - 1, 0)} l'anno)` : "";
+      testo = `Dal ${dIt(l.da)} al ${dIt(l.al)}${l.inCorso ? " (ultimo dato)" : ""} il fondo sale del <b class="pos">${p1(l.r)}</b> in ${durata(l)}${ann}.${conf(l)}`;
+    } else {
+      titolo = l.inCorso ? "Ultimo tratto, in discesa" : l === peggiore ? "La caduta più profonda" : forte ? "Crollo" : "Caduta";
+      const rec = l.inCorso ? "" : l.rec ? ` Il massimo di partenza è stato recuperato il ${dIt(l.rec)}, ${mesiTra(l.al, l.rec)} dopo il minimo.`
+        : " Il massimo di partenza non è ancora stato recuperato.";
+      testo = `Dal massimo del ${dIt(l.da)} al minimo del ${dIt(l.al)}${l.inCorso ? " (ultimo dato)" : ""} il fondo perde il <b class="neg">${p1(-l.r).replace("+", "")}</b> in ${durata(l)}.${conf(l)}${rec}`;
+    }
+    if (l.dip) testo += ` Lungo la salita la flessione più ampia è stata del ${p1(-l.dip.dd).replace("+", "")} (dal ${dIt(l.dip.da)} al ${dIt(l.dip.al)}${l.dip.ep ? `: ${esc(l.dip.ep.titolo)}` : ""}).`;
+    const ctx = l.ep.map((e) => `<div style="margin-top:4px;color:var(--text2,#b4bfd3)"><b>${esc(e.titolo)}</b>: ${esc(e.testo)}</div>`).join("");
+    const evTxt = ev.filter((e) => e.in === l).map((e) => `<div style="margin-top:4px">📌 ${dIt(e.d)} · ${e.txt}</div>`).join("");
+    capitoli.push(`<div style="display:flex;gap:10px;margin:0 0 12px">
+      <div style="flex:0 0 4px;border-radius:2px;background:${l.su ? C.pos : C.neg}"></div>
+      <div style="font-size:13.5px;line-height:1.6"><div style="font-weight:600">${anno} · ${titolo}</div>${testo}${ctx}${evTxt}</div></div>`);
+  });
+  const fuori = ev.filter((e) => !e.fatto && e.d < R.dal).map((e) => `<div class="note">📌 ${dIt(e.d)}, prima dei dati disponibili: ${e.txt}</div>`).join("");
+  const anniTxt = R.anni >= 1.5 ? `${num(R.anni, 0)} anni` : mesiTra(R.dal, R.al);
+  const confTot = [isNum(R.bmTot) ? `${R.cashBm ? "monetario" : esc(R.BM.name)} <span class="${cls(R.bmTot)}">${pct(R.bmTot, 0)}</span>` : "",
+    isNum(R.mkTot) ? `azionario globale <span class="${cls(R.mkTot)}">${pct(R.mkTot, 0)}</span>` : ""].filter(Boolean).join(", ");
+  const sintesi = `Dal ${dIt(R.dal)} al ${dIt(R.al)} (${anniTxt}) il fondo ha fatto <b class="${cls(R.tot)}">${pct(R.tot, 0)}</b>${R.anni >= 1 ? `, circa <b>${pct(R.cagr, 1)}</b> l'anno` : ""}${confTot ? ` (${confTot})` : ""}. `
+    + (cadute.length ? `Ha attraversato ${cadute.length === 1 ? "una caduta" : `${cadute.length} cadute`} di almeno il ${pct(R.thr, 0, false)}${peggiore ? `; la più profonda è stata del ${pct(-peggiore.r, 0, false)} (${dIt(peggiore.da)} → ${dIt(peggiore.al)})` : ""}. `
+      : `Non ha mai avuto cadute di almeno il ${pct(R.thr, 1, false)}: la sua storia è una salita regolare. `)
+    + (R.ddOggi > -0.005 ? "Oggi è sui massimi." : `Oggi è sotto il suo massimo del ${pct(-R.ddOggi, 1, false)}.`);
+  const simNota = simOf(t) || (O_ASSET(t)?.lancio) ? `<div class="note">Il racconto parte dai prezzi veri del fondo: la parte simulata o allungata con il benchmark prima del lancio non è raccontata.</div>` : "";
+  return `<div style="font-size:14px;line-height:1.65;margin:0 0 12px">${sintesi}</div>
+    <div id="storia-chart" style="height:220px;margin:0 0 12px"></div>
+    ${fuori}${capitoli.join("")}
+    ${simNota}
+    <div class="note">Racconto calcolato dalla dashboard sui prezzi settimanali in euro e si aggiorna da solo. Una fase finisce quando il fondo inverte di almeno il ${pct(R.thr, 1, false)} (0,9 volte la sua volatilità annua, ${pct(R.vol, 1, false)}): così ogni fondo è raccontato sulla sua scala. Il contesto descrive gli episodi di mercato che cadono nello stesso periodo.</div>`;
+}
+function O_ASSET(t) { return (D.overview.assets || []).find((a) => a.ticker === t); }
+function disegnaStoria(t) {
+  const el = document.getElementById("storia-chart");
+  if (!el || !el.offsetWidth) return;
+  const R = storiaFondo(t), W = D.overview.weekly, s = wkReal(t);
+  if (!R) return;
+  if (charts["storia-chart"] && charts["storia-chart"].getDom() !== el) { charts["storia-chart"].dispose(); delete charts["storia-chart"]; }
+  const c = chart("storia-chart");
+  const data = [];
+  W.dates.forEach((d, i) => { if (isNum(s[i]) && d >= R.dal) data.push([d, s[i]]); });
+  // scala logaritmica solo se il valore si è più che triplicato: così le salite lunghe non schiacciano le cadute
+  const vv = data.map((x) => x[1]), mn = Math.min(...vv), mx = Math.max(...vv), lg = mx / mn > 3;
+  const lo = lg ? mn * 0.9 : mn - (mx - mn) * 0.05, hi = lg ? mx * 1.1 : mx + (mx - mn) * 0.05;
+  const areas = R.legs.map((l) => [{ xAxis: l.da, itemStyle: { color: l.su ? "rgba(34,177,76,.10)" : "rgba(230,103,103,.16)" } }, { xAxis: l.al }]);
+  c.setOption({
+    animation: false, grid: { left: 44, right: 10, top: 8, bottom: 24 },
+    tooltip: { ...tooltipBase, trigger: "axis", valueFormatter: (v) => num(v, 2) },
+    xAxis: { type: "time", ...baseAxis, splitLine: { show: false } },
+    yAxis: { type: lg ? "log" : "value", min: lo, max: hi, ...baseAxis,
+      axisLabel: { color: C.muted, fontSize: 11, formatter: (v) => num(v, v >= 100 ? 0 : v >= 10 ? 1 : 2) } },
+    series: [{ type: "line", data, showSymbol: false, lineStyle: { width: 1.6, color: C.s1 }, itemStyle: { color: C.s1 },
+      name: assetName(t), markArea: { silent: true, data: areas } }],
+  }, true);
+  c.resize();
 }
 
 function assetName(t) {
