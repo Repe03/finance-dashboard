@@ -260,7 +260,7 @@ function renderProfilo() {
     ${T ? tend("tipo", `Come funziona lo strumento · ${esc(T.titolo)}`, (T.sezioni || []).map((x) => sec(esc(x.titolo), par(x.testo))).join("")) : ""}
     ${tend("rischi", "Rischi principali e sensibilità", rischi)}
     ${tend("uso", "Uso in portafoglio e cosa seguire", uso)}
-    ${tend("racconto", "La storia del fondo nel tempo: fasi rosee e cadute", raccontoFondo(state.asset, P))}
+    ${tend("racconto", "La storia del fondo: momenti rosei e crolli", raccontoFondo(state.asset, P))}
     ${tend("storia", "Numeri dalla storia del fondo", profiloStoria(state.asset))}
     ${tend("chiave", "Numeri chiave, costi e gestori", chiave)}
     <div class="note">${esc(window.SCHEDE.fonte || "")} · aggiornata il ${esc(window.SCHEDE.aggiornato || "")}.</div>`;
@@ -566,7 +566,12 @@ function raccontoFondo(t, P) {
       : `Non ha mai avuto cadute di almeno il ${pct(R.thr, 1, false)}: la sua storia è una salita regolare. `)
     + (R.ddOggi > -0.005 ? "Oggi è sui massimi." : `Oggi è sotto il suo massimo del ${pct(-R.ddOggi, 1, false)}.`);
   const simNota = simOf(t) || (O_ASSET(t)?.lancio) ? `<div class="note">Il racconto parte dai prezzi veri del fondo: la parte simulata o allungata con il benchmark prima del lancio non è raccontata.</div>` : "";
-  return `<div style="font-size:14px;line-height:1.65;margin:0 0 12px">${sintesi}</div>
+  // racconto scritto (schede.js, P.storia): la narrazione, prima dei numeri calcolati
+  const scritto = (P?.storia || []).map((x) => `<div style="margin:0 0 14px"><div style="font-size:14px;font-weight:600;margin-bottom:4px">${esc(x.titolo || "")}</div>
+      <div style="font-size:14px;line-height:1.7">${esc(x.testo || "")}</div></div>`).join("");
+  const sub = (t) => `<div class="kicker" style="font-size:11px;margin:16px 0 8px">${t}</div>`;
+  return `${scritto ? `${scritto}<div class="note" style="margin:-4px 0 6px">Racconto scritto il ${esc(window.SCHEDE?.aggiornato || "")} sui prezzi FT e Yahoo; i numeri sotto si aggiornano da soli.</div>${sub("Il grafico e le fasi in dettaglio")}` : ""}
+    <div style="font-size:14px;line-height:1.65;margin:0 0 12px">${sintesi}</div>
     <div id="storia-chart" style="height:220px;margin:0 0 12px"></div>
     ${fuori}${capitoli.join("")}
     ${simNota}
