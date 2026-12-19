@@ -212,8 +212,10 @@ def build_overview(cfg: dict, fred: dict) -> dict:
     for t in chart.columns:  # niente valori prima della nascita dello strumento
         first = px[t].index.min()
         chart.loc[chart.index < first, t] = np.nan
-        if str(t).startswith("SIM:"):  # la parte simulata si ferma al lancio
-            chart.loc[chart.index > px[t].index.max(), t] = np.nan
+        # né dopo l'ultimo dato vero (19/12/2026, richiesta di King): se il NAV di oggi non è ancora uscito
+        # la linea si ferma all'ultimo NAV invece di ripeterlo (sembrava piatta accanto al benchmark già quotato).
+        # Vale anche per la parte simulata, che si ferma al lancio.
+        chart.loc[chart.index > px[t].index.max(), t] = np.nan
     chart = chart.dropna(how="all")
 
     stats = {}
