@@ -658,6 +658,17 @@ function sliceSeries(t) {
 }
 
 
+// ultimo giorno in cui TUTTE le serie indicate hanno un valore (null = ignorata)
+function lastCommon(ts) {
+  const O = D.overview;
+  let fine = "9999-12-31";
+  ts.filter(Boolean).forEach((t) => {
+    const v = O.series[t] || [];
+    for (let i = v.length - 1; i >= 0; i--) if (isNum(v[i])) { if (O.dates[i] < fine) fine = O.dates[i]; break; }
+  });
+  return fine;
+}
+
 function renderKpi() {
   const O = D.overview;
   const s = sliceSeries(state.asset);
@@ -667,7 +678,8 @@ function renderKpi() {
   const ret = s.length > 1 ? last / s[0][1] - 1 : null;
   let peak = -Infinity, mdd = 0;
   s.forEach(([, v]) => { peak = Math.max(peak, v); mdd = Math.min(mdd, v / peak - 1); });
-  const b = sliceSeries(benchOf(state.asset).ticker);
+  const fine = s.length ? s[s.length - 1][0] : "9999-12-31";  // benchmark misurato fino allo stesso giorno del fondo
+  const b = sliceSeries(benchOf(state.asset).ticker).filter(([d]) => d <= fine);
   const bret = b.length > 1 ? b[b.length - 1][1] / b[0][1] - 1 : null;
   $("#ov-kpi").innerHTML = [
     ["Ultimo", num(last, last > 1000 ? 0 : 2), s.length ? s[s.length - 1][0] : ""],
@@ -682,10 +694,14 @@ function renderKpi() {
 
 function renderMainChart() {
   const O = D.overview;
-  const a = sliceSeries(state.asset);
+  // fondo, benchmark e fondo di confronto finiscono tutti nello stesso giorno (19/12/2026, richiesta di King):
+  // l'ultimo in cui c'è il NAV del fondo (e del fondo di confronto). L'ETF quotato in Borsa ha il prezzo di oggi
+  // già al pomeriggio, il NAV del fondo esce la sera: senza questo taglio le linee finivano in giorni diversi.
+  const fine = lastCommon([state.asset, cmpOn() ? state.cmpFund : null]);
+  const a = sliceSeries(state.asset).filter(([d]) => d <= fine);
   if (!a.length) return;
   const BM = benchOf(state.asset);
-  const b = sliceSeries(BM.ticker);
+  const b = sliceSeries(BM.ticker).filter(([d]) => d <= fine);
   // parte SIMULATA prima del lancio: linea grigia tratteggiata, separata da quella vera
   const EM = extMode(state.asset), SIM = simOf(state.asset), dal = extDal(state.asset);
   let sim = [];
@@ -717,7 +733,7 @@ function renderMainChart() {
   }
   let c2 = [];
   if (two) {
-    c2 = sliceSeries(state.cmpFund).filter(([d]) => d >= start);
+    c2 = sliceSeries(state.cmpFund).filter(([d]) => d >= start && d <= fine);
     series.push({ name: assetName(state.cmpFund), type: "line", data: c2.length ? rebase(c2) : [], showSymbol: false, lineStyle: { width: 2, color: C.s3 }, itemStyle: { color: C.s3 }, z: 2 });
   }
   const ddOf = (s) => { let pk = -Infinity; return s.map(([d, v]) => { pk = Math.max(pk, v); return [d, (v / pk - 1) * 100]; }); };
