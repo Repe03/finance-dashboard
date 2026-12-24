@@ -27,7 +27,7 @@ STRESS_EVENTS = [
 ]
 WINDOWS = {"1A": 1, "3A": 3, "5A": 5, "10A": 10}
 # da aumentare quando cambia il contenuto dei file: forza un ricalcolo completo al riavvio
-SCHEMA = 24
+SCHEMA = 25
 
 
 def now_iso() -> str:
@@ -305,8 +305,9 @@ def build_overview(cfg: dict, fred: dict) -> dict:
 
 
 def _proxies(fc: dict, px: dict, assets: list, fx) -> dict:
-    """Storico simulato prima del lancio per i fondi giovani. Due tipi di proxy (config.yaml, chiave "proxy"):
+    """Storico simulato prima del lancio per i fondi giovani. Tre tipi di proxy (config.yaml, chiave "proxy"):
     - isin: un fondo della stessa categoria con storico lungo (da FT);
+    - ticker: un fondo quotato solo su Yahoo, con la sua valuta (es. la versione canadese dello stesso fondo);
     - mix: azionario + monetario, con la quota azionaria stimata sul fondo stesso (beta delle ultime 26
       settimane contro l'azionario), per i fondi a entrata graduale.
     Aggiunge a px la sola parte prima del lancio (serie "SIM:<isin>", che finisce il giorno del lancio) e
@@ -332,6 +333,16 @@ def _proxies(fc: dict, px: dict, assets: list, fx) -> dict:
                         continue
                     p = (p / fx.reindex(p.index).ffill()).dropna()
                 info["isin"] = pr["isin"]
+            elif pr.get("ticker"):
+                cur = pr.get("valuta", "EUR")
+                pair = None if cur == "EUR" else f"EUR{cur}=X"
+                ext = S.yahoo_daily([pr["ticker"]] + ([pair] if pair else []), start=fc.get("storico_dal", "2005-01-01"),
+                                    label="Yahoo proxy fondi")
+                if pr["ticker"] not in ext or (pair and pair not in ext):
+                    continue
+                p = ext[pr["ticker"]]
+                if pair:
+                    p = (p / ext[pair].reindex(p.index, method="ffill")).dropna()
             else:
                 mx = pr["mix"]
                 need = [x for x in (mx["azioni"], mx["monetario"]) if x not in px]
