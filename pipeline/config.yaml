@@ -60,13 +60,11 @@ fondi:
     # --- obbligazionario
     - { ticker: "0P00000KYK.F", isin: "LU1882452938", name: "Amundi Emerging Markets Bond", categoria: "Obbligazionario",
         benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond" } }
-    # 09/12/2026: King ha tolto Amundi EM Corporate High Yield (LU1882458380) e aggiunto due fondi Nordea, classe E EUR ad accumulazione
+    # 09/12/2026: King ha tolto Amundi EM Corporate High Yield (LU1882458380) e aggiunto Nordea European Financial Debt, classe E EUR ad accumulazione
+    # 24/12/2026: King ha tolto Nordea European Cross Credit, Active Rates Opportunities e Global Climate and Environment (sovrapposti ad altri fondi)
     # obbligazioni di banche e assicurazioni europee (subordinate, Tier 2 e AT1/CoCo): benchmark approssimato, l'ETF è solo investment grade
     - { ticker: "0P0000X4TH.F", isin: "LU0772944731", name: "Nordea 1 European Financial Debt", categoria: "Obbligazionario",
         benchmark: { ticker: ["IS3B.DE", "IS3B.F"], name: "iShares € Corp Bond Financials (indice vero: debito subordinato finanziario europeo)" } }
-    # credito societario europeo "crossover" (tra BBB e B, esclusi i finanziari): confronto con l'high yield in euro
-    - { ticker: "0P0000VHB0.F", isin: "LU0733674179", name: "Nordea 1 European Cross Credit", categoria: "Obbligazionario",
-        benchmark: { ticker: ["IHYG.MI", "IHYG.L"], name: "iShares € High Yield Corp Bond" } }
     - { ticker: "0P0001CXEC.F", isin: "LU1786037017", name: "BSF Emerging Markets Short Duration Bond", categoria: "Obbligazionario",
         benchmark: { ticker: "IEMB.MI", name: "iShares J.P. Morgan $ EM Bond (durata più lunga)" } }
     - { ticker: "0P0001CDMQ.F", isin: "LU1731833569", name: "Fidelity Global Short Duration Income (coperto EUR)", categoria: "Obbligazionario",
@@ -78,11 +76,9 @@ fondi:
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
-    # aggiunti da King il 09/12/2026, classe E EUR ad accumulazione, stesso team Nordea (tassi, Henrik Stille).
-    # Indice ufficiale di entrambi: iBoxx € Covered Interest Rate 1Y Duration Hedged, senza ETF: confronto col monetario
+    # aggiunto da King il 09/12/2026, classe E EUR ad accumulazione, team tassi Nordea (Henrik Stille).
+    # Indice ufficiale: iBoxx € Covered Interest Rate 1Y Duration Hedged, senza ETF: confronto col monetario
     - { ticker: "0P0001C2Z9.F", isin: "LU1694214047", name: "Nordea 1 Low Duration European Covered Bond", categoria: "Obbligazionario",
-        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
-    - { ticker: "0P0001FLOL.F", isin: "LU1915690918", name: "Nordea 1 Active Rates Opportunities", categoria: "Obbligazionario",
         benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
     # lanciato il 07/02/2023: prima del lancio la dashboard mostra un dato SIMULATO (marcato come tale) con un
     # fondo della stessa categoria, ABS europei a tasso variabile (correlazione mensile 0,85 nel periodo comune)
@@ -113,9 +109,6 @@ fondi:
     - { ticker: "0P0001UA1K.F", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
         benchmark: { ticker: "IUSQ.DE", name: "iShares MSCI ACWI" },
         proxy: { mix: { azioni: "IUSQ.DE", monetario: "XEON.MI" }, name: "MSCI ACWI + monetario €STR alla quota azionaria attuale del fondo" } }
-    # aggiunto da King il 09/12/2026 (in analisi): tematico ambiente e clima, classe E EUR ad accumulazione, storico FT dal 2008
-    - { ticker: "", isin: "LU0348927251", name: "Nordea 1 Global Climate and Environment", categoria: "Azionario settoriale",
-        benchmark: { ticker: ["IUSQ.DE", "SSAC.MI"], name: "iShares MSCI ACWI" } }
     # --- ritorno assoluto: confronto con il monetario in euro
     - { ticker: "0P00019UYD.F", isin: "LU1508158513", name: "BSF Systematic Asia Pacific Equity Absolute Return", categoria: "Ritorno assoluto",
         benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
@@ -144,11 +137,8 @@ fondi:
     "LU1206943596": { tipo: "Acc" }   # Fidelity FAST Emerging Markets A-ACC-EUR
     "LU1882452938": { tipo: "Acc" }   # Amundi Emerging Markets Bond F EUR (C)
     "LU0772944731": { tipo: "Acc" }   # Nordea 1 European Financial Debt E EUR
-    "LU0733674179": { tipo: "Acc" }   # Nordea 1 European Cross Credit E EUR
     "LU0229519805": { tipo: "Acc" }   # Nordea 1 Global Stable Equity E EUR (PR 17, in analisi)
     "LU1694214047": { tipo: "Acc" }   # Nordea 1 Low Duration European Covered Bond E EUR (PR 17, in analisi)
-    "LU1915690918": { tipo: "Acc" }   # Nordea 1 Active Rates Opportunities E EUR (PR 17, in analisi)
-    "LU0348927251": { tipo: "Acc" }   # Nordea 1 Global Climate and Environment E EUR (in analisi)
     "LU1786037017": { tipo: "Acc" }   # BSF EM Short Duration Bond E2 EUR
     "LU1731833569": { tipo: "Acc" }   # Fidelity Global Short Duration Income E-Acc-EUR (hedged)
     "LU0766124712": { tipo: "Acc" }   # Fidelity Global Short Duration Income A-Acc-EUR
