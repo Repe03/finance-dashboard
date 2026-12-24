@@ -52,6 +52,13 @@ fondi:
     # Indice ufficiale MSCI World (già confrontato come "mercato"); come benchmark lo stile minima volatilità
     - { ticker: "0P00001S9Y.F", isin: "LU0229519805", name: "Nordea 1 Global Stable Equity", categoria: "Azionario satellite",
         benchmark: { ticker: ["MVOL.MI", "IQQ0.DE"], name: "iShares Edge MSCI World Minimum Volatility (indice ufficiale: MSCI World)" } }
+    # aggiunto da King il 24/12/2026: azionario globale growth/innovazione (Mark Schmehl), lanciato il 15/10/2026.
+    # Classe A-Acc-EUR non coperta, da confermare su ING. Indice ufficiale Nasdaq Composite: ONEQ è l'ETF USA su quell'indice.
+    # proxy (dato SIMULATO prima del lancio, marcato come tale): il fondo canadese dello stesso gestore, Serie B
+    # (spese 2,23%, simili alla classe europea), in dollari canadesi convertiti in euro, su Yahoo dal 2018
+    - { ticker: "0P000663OD.F", isin: "LU3470741284", name: "Fidelity Global Innovators", categoria: "Azionario satellite",
+        benchmark: { ticker: "ONEQ", name: "Fidelity Nasdaq Composite (ETF USA sull'indice ufficiale)", valuta: "USD" },
+        proxy: { ticker: "0P0001C8AD.TO", valuta: "CAD", name: "Fidelity Global Innovators Class Serie B, il fondo canadese dello stesso gestore, convertito in euro" } }
     - { ticker: "0P00000SHL.F", isin: "LU1882448407", name: "Amundi Emerging Europe, Middle East & Africa", categoria: "Azionario satellite",
         benchmark: { ticker: "EIMI.MI", name: "iShares Core MSCI EM IMI (manca un ETF EMEA)" } }
     - { ticker: "0P00015LRD.F", isin: "LU1206943596", name: "Fidelity Fast Emerging Markets", categoria: "Azionario satellite",
@@ -131,6 +138,7 @@ fondi:
     "LU0329206832": { tipo: "Acc" }   # JPM Japan Strategic Value D (acc) EUR
     "LU0117858752": { tipo: "Acc" }   # JPM Europe Strategic Value D (acc) EUR
     "LU0261951957": { tipo: "Acc" }   # Fidelity Global Dividend Plus A-Acc-EUR
+    "LU3470741284": { tipo: "Acc" }   # Fidelity Global Innovators A-Acc-EUR
     "LU1882448407": { tipo: "Acc" }   # Amundi EMEA F EUR (C)
     "LU1206943596": { tipo: "Acc" }   # Fidelity FAST Emerging Markets A-ACC-EUR
     "LU1882452938": { tipo: "Acc" }   # Amundi Emerging Markets Bond F EUR (C)

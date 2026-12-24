@@ -510,7 +510,10 @@ function storiaFondo(t) {
 function raccontoFondo(t, P) {
   const pct = (x, d = 1, sg = true) => PCT(x, d, sg).replace(".", ",");
   const R = storiaFondo(t);
-  if (!R) return "";
+  // racconto scritto (schede.js, P.storia): la narrazione, prima dei numeri calcolati
+  const scritto = (P?.storia || []).map((x) => `<div style="margin:0 0 14px"><div style="font-size:14px;font-weight:600;margin-bottom:4px">${esc(x.titolo || "")}</div>
+      <div style="font-size:14px;line-height:1.7">${esc(x.testo || "")}</div></div>`).join("");
+  if (!R) return scritto ? `${scritto}<div class="note">Racconto scritto il ${esc(window.SCHEDE?.aggiornato || "")}. Il grafico e le fasi in dettaglio compaiono dopo un anno di prezzi veri.</div>` : "";
   const p1 = (x) => pct(x, Math.abs(x) < 0.1 ? 1 : 0);
   const conf = (l) => {
     const parti = [];
@@ -566,9 +569,6 @@ function raccontoFondo(t, P) {
       : `Non ha mai avuto cadute di almeno il ${pct(R.thr, 1, false)}: la sua storia è una salita regolare. `)
     + (R.ddOggi > -0.005 ? "Oggi è sui massimi." : `Oggi è sotto il suo massimo del ${pct(-R.ddOggi, 1, false)}.`);
   const simNota = simOf(t) || (O_ASSET(t)?.lancio) ? `<div class="note">Il racconto parte dai prezzi veri del fondo: la parte simulata o allungata con il benchmark prima del lancio non è raccontata.</div>` : "";
-  // racconto scritto (schede.js, P.storia): la narrazione, prima dei numeri calcolati
-  const scritto = (P?.storia || []).map((x) => `<div style="margin:0 0 14px"><div style="font-size:14px;font-weight:600;margin-bottom:4px">${esc(x.titolo || "")}</div>
-      <div style="font-size:14px;line-height:1.7">${esc(x.testo || "")}</div></div>`).join("");
   const sub = (t) => `<div class="kicker" style="font-size:11px;margin:16px 0 8px">${t}</div>`;
   return `${scritto ? `${scritto}<div class="note" style="margin:-4px 0 6px">Racconto scritto il ${esc(window.SCHEDE?.aggiornato || "")} sui prezzi FT e Yahoo; i numeri sotto si aggiornano da soli.</div>${sub("Il grafico e le fasi in dettaglio")}` : ""}
     <div style="font-size:14px;line-height:1.65;margin:0 0 12px">${sintesi}</div>
@@ -679,11 +679,14 @@ function renderKpi() {
   let peak = -Infinity, mdd = 0;
   s.forEach(([, v]) => { peak = Math.max(peak, v); mdd = Math.min(mdd, v / peak - 1); });
   const fine = s.length ? s[s.length - 1][0] : "9999-12-31";  // benchmark misurato fino allo stesso giorno del fondo
-  const b = sliceSeries(benchOf(state.asset).ticker).filter(([d]) => d <= fine);
+  // fondo nato dentro il periodo: anche il benchmark parte dal lancio, altrimenti si confrontano durate diverse
+  const inizio = s.length ? s[0][0] : "", ps = periodStart(O.dates, state.period);
+  const corto = !!inizio && new Date(inizio) - new Date(ps) > 20 * 864e5 && !!O_ASSET(state.asset)?.lancio;
+  const b = sliceSeries(benchOf(state.asset).ticker).filter(([d]) => d <= fine && (!corto || d >= inizio));
   const bret = b.length > 1 ? b[b.length - 1][1] / b[0][1] - 1 : null;
   $("#ov-kpi").innerHTML = [
     ["Ultimo", num(last, last > 1000 ? 0 : 2), s.length ? s[s.length - 1][0] : ""],
-    [`Rendimento ${state.period === "MAX" ? "max" : state.period}`, `<span class="${cls(ret)}">${pct(ret)}</span>`, `${benchOf(state.asset).name} ${pct(bret)}`],
+    [`Rendimento ${state.period === "MAX" ? "max" : state.period}`, `<span class="${cls(ret)}">${pct(ret)}</span>`, `${corto ? `dal lancio (${dIt(inizio)}) · ` : ""}${benchOf(state.asset).name} ${pct(bret)}`],
     [`Drawdown max ${state.period === "MAX" ? "" : state.period}`, `<span class="neg">${pct(mdd)}</span>`, `attuale ${pct(st.current_dd)}`],
     ["Volatilità 1A", pct(st.vol, 1, false), `Sharpe ${num(st.sharpe)}`],
     ["Beta 1A", num(st.beta), `↓ ${num(st.beta_down)} · ↑ ${num(st.beta_up)}`],
