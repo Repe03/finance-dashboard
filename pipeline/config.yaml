@@ -75,10 +75,10 @@ fondi:
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
-    # aggiunto da King il 09/12/2026, classe E EUR ad accumulazione, team tassi Nordea (Henrik Stille).
-    # Indice ufficiale: iBoxx € Covered Interest Rate 1Y Duration Hedged, senza ETF: confronto col monetario
-    - { ticker: "0P0001C2Z9.F", isin: "LU1694214047", name: "Nordea 1 Low Duration European Covered Bond", categoria: "Obbligazionario",
-        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON); indice vero: iBoxx € Covered a durata 1 anno" } }
+    # 24/12/2026: King sostituisce Nordea Low Duration European Covered Bond (LU1694214047) con un monetario vero,
+    # classe R EUR ad accumulazione: titoli a brevissimo di stati ed enti pubblici
+    - { ticker: "0P0000G7QD.F", isin: "LU0366536984", name: "Pictet Sovereign Short-Term Money Market EUR", categoria: "Obbligazionario",
+        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
     # lanciato il 07/02/2023: prima del lancio la dashboard mostra un dato SIMULATO (marcato come tale) con un
     # fondo della stessa categoria, ABS europei a tasso variabile (correlazione mensile 0,85 nel periodo comune)
     - { ticker: "0P0001QEPD.F", isin: "LU2577889384", name: "MSIF Floating Rate ABS (rendimento assoluto)", categoria: "Obbligazionario",
@@ -136,7 +136,7 @@ fondi:
     "LU1882452938": { tipo: "Acc" }   # Amundi Emerging Markets Bond F EUR (C)
     "LU0772944731": { tipo: "Acc" }   # Nordea 1 European Financial Debt E EUR
     "LU0229519805": { tipo: "Acc" }   # Nordea 1 Global Stable Equity E EUR (PR 17, in analisi)
-    "LU1694214047": { tipo: "Acc" }   # Nordea 1 Low Duration European Covered Bond E EUR (PR 17, in analisi)
+    "LU0366536984": { tipo: "Acc" }   # Pictet Sovereign Short-Term Money Market EUR R
     "LU1786037017": { tipo: "Acc" }   # BSF EM Short Duration Bond E2 EUR
     "LU1731833569": { tipo: "Acc" }   # Fidelity Global Short Duration Income E-Acc-EUR (hedged)
     "LU0766124712": { tipo: "Acc" }   # Fidelity Global Short Duration Income A-Acc-EUR
