@@ -38,8 +38,7 @@ fondi:
     - { ticker: "0P00016M6Y.F", isin: "LU1278928491", name: "BSF Systematic World Equity", categoria: "Azionario core",
         benchmark: { ticker: "SWDA.MI", name: "iShares Core MSCI World" } }
     # --- azionario satelliti
-    - { ticker: "", isin: "LU0331285766", isin_storico: "LU0147403330", name: "BGF Systematic Global SmallCap", categoria: "Azionario satellite",
-        benchmark: { ticker: "IUSN.DE", name: "iShares MSCI World Small Cap" } }
+    # 24/12/2026: una sola small cap, King tiene GS CORE e toglie BGF Systematic Global SmallCap (LU0331285766)
     - { ticker: "0P000091FC.F", isin: "LU0245181838", name: "GS Global Small Cap CORE Equity", categoria: "Azionario satellite",
         benchmark: { ticker: "IUSN.DE", name: "iShares MSCI World Small Cap" } }
     - { ticker: "0P0000A1U6.F", isin: "LU0329206832", name: "JPM Japan Strategic Value (non coperto)", categoria: "Azionario satellite",
@@ -128,7 +127,6 @@ fondi:
   classi:
     "LU1883833789": { tipo: "Acc" }   # Amundi Global Equity F EUR (C)
     "LU1278928491": { tipo: "Acc" }   # BSF Systematic World Equity E2 EUR
-    "LU0331285766": { tipo: "Acc" }   # BGF Systematic Global SmallCap C2 EUR (2 = accumulazione)
     "LU0245181838": { tipo: "Acc" }   # GS Global Small Cap CORE E Acc EUR
     "LU0329206832": { tipo: "Acc" }   # JPM Japan Strategic Value D (acc) EUR
     "LU0117858752": { tipo: "Acc" }   # JPM Europe Strategic Value D (acc) EUR
