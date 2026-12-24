@@ -1792,9 +1792,14 @@ function pfAssets() { return D.overview.assets; }
 
 // simbolo del fondo tolto -> ISIN del fondo che ne prende il posto
 // (09/12/2026: Amundi EM Corporate High Yield -> Nordea 1 European Financial Debt; poi tre fondi che passano
-// dal simbolo Yahoo, senza quotazioni utili, ai soli dati FT: stesso fondo, nuovo codice)
+// dal simbolo Yahoo, senza quotazioni utili, ai soli dati FT: stesso fondo, nuovo codice;
+// 24/12/2026: Nordea Cross Credit -> Fidelity Global Income coperto, Nordea Active Rates -> Nordea Low Duration
+// Covered Bond, Nordea Climate and Environment -> BSF Systematic World,
+// BGF Systematic Global SmallCap -> GS Global Small Cap CORE: il fondo a cui si sovrapponevano)
 const PF_SOSTITUITI = { "0P0000X3C5.F": "LU0772944731",
-  "IPGZ.F": "LU0261951957", "FPIF.F": "LU0115773425", "ZJP5.F": "LU0107768136" };
+  "IPGZ.F": "LU0261951957", "FPIF.F": "LU0115773425", "ZJP5.F": "LU0107768136",
+  "0P0000VHB0.F": "LU0882574998", "0P0001FLOL.F": "LU1694214047", "FT:LU0348927251": "LU1278928491",
+  "FT:LU0331285766": "LU0245181838" };
 
 function pfExample() {
   const share = { "Azionario core": 0.40, "Azionario satellite": 0.20, "Obbligazionario": 0.30, "Ritorno assoluto": 0.10 };
