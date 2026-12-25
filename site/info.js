@@ -132,6 +132,8 @@ const INFO = [
   [/^beta nei rialzi$/, "Beta calcolato solo sulle settimane in cui il riferimento sale."],
   [/^beta$/, "Sensibilità del fondo al riferimento: 1 = si muove uguale; 0,5 = la metà; vicino a 0 = indipendente. Calcolato su rendimenti settimanali."],
   [/^efficienza/, "Quanto rendimento ottiene il fondo per il rischio che prende, e se batte il benchmark in modo regolare."],
+  [/^numero titoli$/, "Quante posizioni diverse ha il fondo in portafoglio. Pochi titoli = ogni scelta del gestore pesa di più; molti = rischio più distribuito. Per i fondi long/short conta sia le posizioni comprate sia quelle vendute; per gli obbligazionari più titoli possono essere dello stesso emittente."],
+  [/^active share$/, "Quota del portafoglio diversa dal benchmark: 0% = copia dell'indice, 100% = nessun titolo in comune. Indicativamente sopra 60% la gestione è davvero attiva, sotto resta vicina all'indice. Fidelity la pubblica come 'Active Money' (somma dei sovrappesi sull'indice, liquidità compresa). Con leva e posizioni corte può superare 100%. Per obbligazionari, monetari e ritorno assoluto non è una misura adatta."],
   [/^extra rendimento$/, "Rendimento annuo in più (o in meno) rispetto al benchmark, al netto dei costi del fondo."],
   [/^information ratio$/, "Extra rendimento diviso tracking error: quanto extra rendimento si ottiene per ogni punto di scostamento dal benchmark. Più alto = più extra rendimento per unità di scostamento; sotto 0 il benchmark ha fatto meglio."],
   [/^tracking error$/, "Deviazione standard annua della differenza di rendimento tra fondo e benchmark: quanto il gestore si discosta dall'indice. Basso = quasi un indice; alto = gestione molto attiva."],
