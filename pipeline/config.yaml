@@ -77,10 +77,7 @@ fondi:
         benchmark: { ticker: "AGGH.MI", name: "iShares Core Global Aggregate Bond EUR Hedged" } }
     - { ticker: "0P0000VZ7X.F", isin: "LU0766124712", name: "Fidelity Global Short Duration Income (non coperto)", categoria: "Obbligazionario",
         benchmark: { ticker: "AGGG.L", name: "iShares Core Global Aggregate Bond", valuta: "USD" } }
-    # 25/12/2026: al posto di Fidelity Global Income coperto (LU0882574998). Obbligazionario flessibile difensivo,
-    # classe E2 EUR ad accumulazione; indice di confronto ufficiale €STR, quindi il monetario
-    - { ticker: "0P0000LZO6.F", isin: "LU0438336694", name: "BSF ESG Fixed Income Strategies", categoria: "Obbligazionario",
-        benchmark: { ticker: "XEON.MI", name: "Monetario €STR (Xtrackers XEON)" } }
+    # 25/12/2026: King ha tolto Fidelity Global Income coperto (LU0882574998) e BSF ESG Fixed Income Strategies (LU0438336694), senza sostituto
     - { ticker: "0P0001DGTZ.F", isin: "LU1832969650", name: "MSIF Euro Corporate Bond Duration Hedged", categoria: "Obbligazionario",
         benchmark: { ticker: ["IRCP.MI", "IRCP.AS", "IEAC.MI"], name: "iShares € Corp Bond Interest Rate Hedged" } }
     # 24/12/2026: King sostituisce Nordea Low Duration European Covered Bond (LU1694214047) con un monetario vero,
@@ -149,7 +146,6 @@ fondi:
     "LU1786037017": { tipo: "Acc" }   # BSF EM Short Duration Bond E2 EUR
     "LU1731833569": { tipo: "Acc" }   # Fidelity Global Short Duration Income E-Acc-EUR (hedged)
     "LU0766124712": { tipo: "Acc" }   # Fidelity Global Short Duration Income A-Acc-EUR
-    "LU0438336694": { tipo: "Acc" }   # BSF ESG Fixed Income Strategies E2 EUR
     "LU1832969650": { tipo: "Acc" }   # MSIF Euro Corporate Bond Duration Hedged A
     "LU2577889384": { tipo: "Acc" }   # MSIF Floating Rate ABS A Acc
     "LU2607190688": { tipo: "Acc" }   # MSIF Global Macro C
