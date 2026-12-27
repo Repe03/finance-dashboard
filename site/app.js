@@ -221,12 +221,10 @@ function renderProfilo() {
       ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.65">${esc(x)}</p>`
       : `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${esc(x.titolo || "")}</div><div style="font-size:14px;line-height:1.65">${esc(x.testo || "")}</div></div>`).join("")
     : "";
-  // composizione: numero di titoli e active share, ognuno con data e fonte (schede.js: P.titoli, P.active).
-  // Se la casa non pubblica l'active share si dice "n.d." / "n.a." con il motivo: mai stimata
-  const comp = (P.titoli || P.active) ? `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:0 0 14px">
-      ${[["Numero titoli", P.titoli], ["Active share", P.active]].filter(([, x]) => x).map(([t, x]) =>
-        tile(t, v(x.valore), [x.nota, [x.fonte, x.data && `al ${x.data}`].filter(Boolean).join(", ")].filter(Boolean).map(esc).join("<br>"))).join("")}
-    </div>` : "";
+  // numero di titoli in portafoglio, con fonte e data (schede.js: P.titoli)
+  const N = P.titoli;
+  const comp = N ? `<div class="tiles" style="margin:0 0 14px">${tile("Numero titoli", v(N.valore),
+      [N.nota, [N.fonte, N.data && `al ${N.data}`].filter(Boolean).join(", ")].filter(Boolean).map(esc).join("<br>"))}</div>` : "";
   // approfondimento: meccanismo dello strumento (per tipo), rischi con sensibilità, uso, cosa seguire
   const sec = (t, body) => `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${t}</div>${body}</div>`;
   const par = (x) => (Array.isArray(x) ? x : [x]).filter(Boolean).map((p) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.65">${esc(p)}</p>`).join("");
