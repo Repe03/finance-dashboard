@@ -221,6 +221,10 @@ function renderProfilo() {
       ? `<p style="margin:0 0 10px;font-size:14px;line-height:1.65">${esc(x)}</p>`
       : `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${esc(x.titolo || "")}</div><div style="font-size:14px;line-height:1.65">${esc(x.testo || "")}</div></div>`).join("")
     : "";
+  // numero di titoli in portafoglio, con fonte e data (schede.js: P.titoli)
+  const N = P.titoli;
+  const comp = N ? `<div class="tiles" style="margin:0 0 14px">${tile("Numero titoli", v(N.valore),
+      [N.nota, [N.fonte, N.data && `al ${N.data}`].filter(Boolean).join(", ")].filter(Boolean).map(esc).join("<br>"))}</div>` : "";
   // approfondimento: meccanismo dello strumento (per tipo), rischi con sensibilità, uso, cosa seguire
   const sec = (t, body) => `<div style="margin:0 0 12px"><div class="kicker" style="font-size:11px;margin-bottom:4px">${t}</div>${body}</div>`;
   const par = (x) => (Array.isArray(x) ? x : [x]).filter(Boolean).map((p) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.65">${esc(p)}</p>`).join("");
@@ -256,7 +260,7 @@ function renderProfilo() {
     <div class="note">Extra, IR e down capture su rendimenti mensili in euro degli ultimi 5 anni.</div>`;
   $("#profilo").innerHTML = `
     ${P.gruppo ? `<div class="sub" style="margin:0 0 10px">${esc(P.gruppo)} · <b>${esc(P.ruolo)}</b></div>` : ""}
-    ${tend("descr", "Descrizione: strategia, processo e portafoglio", descr)}
+    ${tend("descr", "Descrizione: strategia, processo e portafoglio", comp + descr)}
     ${T ? tend("tipo", `Come funziona lo strumento · ${esc(T.titolo)}`, (T.sezioni || []).map((x) => sec(esc(x.titolo), par(x.testo))).join("")) : ""}
     ${tend("rischi", "Rischi principali e sensibilità", rischi)}
     ${tend("uso", "Uso in portafoglio e cosa seguire", uso)}
