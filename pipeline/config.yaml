@@ -4,7 +4,7 @@
 # Pagina "Fondi": i fondi scelti da King (26/11/2026), ognuno confrontato con il suo ETF benchmark.
 # ticker = simbolo Yahoo del fondo, riserva per gli ultimi giorni se FT si ferma (vuoto = solo FT: per quei
 # fondi Yahoo non ha una quotazione utilizzabile; la ricerca automatica per ISIN è stata tolta il 09/12/2026);
-# benchmark = ETF di confronto (solo come metro di paragone: i fondi restano quelli della piattaforma ING).
+# benchmark = ETF di confronto (solo come metro di paragone).
 # Il ticker del benchmark può essere una lista di alternative: si scarica la prima, le altre solo se la prima non ha dati.
 # valuta: "USD" se il benchmark è quotato in dollari (viene convertito in euro col cambio EUR/USD).
 # Lo storico lungo dei fondi arriva dal Financial Times (dal lancio), cercato per ISIN; Yahoo aggiunge gli ultimi giorni.
@@ -53,7 +53,7 @@ fondi:
     - { ticker: "0P00001S9Y.F", isin: "LU0229519805", name: "Nordea 1 Global Stable Equity", categoria: "Azionario satellite",
         benchmark: { ticker: ["MVOL.MI", "IQQ0.DE"], name: "iShares Edge MSCI World Minimum Volatility (indice ufficiale: MSCI World)" } }
     # aggiunto da King il 24/12/2026: azionario globale growth/innovazione (Mark Schmehl), lanciato il 15/10/2026.
-    # Classe A-Acc-EUR non coperta, da confermare su ING. Indice ufficiale Nasdaq Composite: ONEQ è l'ETF USA su quell'indice.
+    # Classe A-Acc-EUR non coperta, da confermare. Indice ufficiale Nasdaq Composite: ONEQ è l'ETF USA su quell'indice.
     # proxy (dato SIMULATO prima del lancio, marcato come tale): il fondo canadese dello stesso gestore, Serie B
     # (spese 2,23%, simili alla classe europea), in dollari canadesi convertiti in euro, su Yahoo dal 2018
     - { ticker: "0P000663OD.F", isin: "LU3470741284", name: "Fidelity Global Innovators", categoria: "Azionario satellite",
@@ -99,7 +99,7 @@ fondi:
         benchmark: { ticker: ["XDWI.DE", "XDWI.MI"], name: "Xtrackers MSCI World Industrials" } }
     - { ticker: "", isin: "LU0115773425", name: "Fidelity Global Technology", categoria: "Azionario settoriale",
         benchmark: { ticker: ["XDWT.DE", "XDWT.MI"], name: "Xtrackers MSCI World Information Technology" } }
-    # aggiunti da King il 27/11/2026: settoriali BlackRock, classe C2 EUR (quella presente su ING).
+    # aggiunti da King il 27/11/2026: settoriali BlackRock, classe C2 EUR.
     # isin_storico = la stessa classe C2 quotata in dollari: FT ha solo quella, la dashboard la converte in euro
     - { ticker: "", isin: "LU0331289594", isin_storico: "LU0147402951", name: "BGF World Gold", categoria: "Azionario settoriale",
         benchmark: { ticker: ["GDX.MI", "G2X.DE"], name: "VanEck Gold Miners (indice vero: FTSE Gold Mines)" } }
@@ -107,7 +107,7 @@ fondi:
         benchmark: { ticker: ["XDW0.DE", "XDW0.MI"], name: "Xtrackers MSCI World Energy" } }
     - { ticker: "", isin: "LU0331289321", isin_storico: "LU0147401128", name: "BGF World Financials", categoria: "Azionario settoriale",
         benchmark: { ticker: ["XDWF.DE", "XDWF.MI"], name: "Xtrackers MSCI World Financials (indice vero: MSCI ACWI Financials)" } }
-    # aggiunto da King il 27/11/2026: tematico megatrend con entrata graduale, lanciato a marzo 2025 (storico corto). Classe R EUR da confermare su ING
+    # aggiunto da King il 27/11/2026: tematico megatrend con entrata graduale, lanciato a marzo 2025 (storico corto). Classe R EUR da confermare
     # proxy (dato SIMULATO prima del lancio, marcato come tale): azionario globale + monetario, con la quota
     # azionaria stimata sul fondo stesso (beta delle ultime 26 settimane), ricalcolata a ogni aggiornamento
     - { ticker: "0P0001UA1K.F", isin: "LU2954909003", name: "Pictet Smart Road to Megatrends", categoria: "Azionario settoriale",
