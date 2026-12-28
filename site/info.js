@@ -3,7 +3,7 @@
 const INFO = [
   [/^caratteristiche del fondo/, "Cosa porta il fondo al portafoglio nel suo ruolo: costi dalla scheda FT, gestori attuali e anno di inizio, extra-rendimento sul benchmark negli ultimi 5 anni ed effetto dell'ultimo cambio di gestione. Descrittiva, senza giudizi."],
   [/^ocf$/, "Ongoing charges figure: costi correnti annui della classe, già dedotti dal NAV (fonte FT). Non comprende eventuali commissioni di performance."],
-  [/^entrata max$/, "Commissione massima di sottoscrizione prevista dal prospetto; quella applicata da ING può essere più bassa."],
+  [/^entrata max$/, "Commissione massima di sottoscrizione prevista dal prospetto; quella applicata in concreto può essere più bassa."],
   [/^sri stimato$/, "Indicatore sintetico di rischio PRIIPs (1-7) stimato dalla volatilità a 5 anni: va confrontato con quello scritto nel KID."],
   [/^extra 5a$/, "Rendimento annuo del fondo meno quello del suo benchmark negli ultimi 5 anni, al netto di tutti i costi del fondo."],
   [/^ir 5a$/, "Information ratio: extra-rendimento diviso tracking error. Quanto extra-rendimento il gestore produce per unità di scostamento dall'indice."],
